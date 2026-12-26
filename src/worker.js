@@ -114,7 +114,8 @@ async function callGemini(env, { message, history, systemPrompt, image }, fetchF
   }
   contents.push({ role: 'user', parts: userParts });
 
-  const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
+
   let firstError = '';
   for (const model of models) {
     try {
