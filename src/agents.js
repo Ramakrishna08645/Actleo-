@@ -1,6 +1,5 @@
-// Actleo Phase 2–7 — 12 Specialized Gemini-Powered Internal Agents
-// These are modular workflows powered strictly by Google Gemini (not separate foundation models).
-// Each agent defines distinct responsibilities, instructions, tools, and evaluation criteria.
+// Actleo Phase 2–7 — 12 Specialized Gemini-Powered Internal Agents (v3 Evidence-Grounded)
+// Modular workflows powered strictly by Google Gemini (not separate foundation models).
 
 export const AGENT_REGISTRY = {
   central_orchestrator: {
@@ -27,9 +26,9 @@ export const AGENT_REGISTRY = {
   scientific_research: {
     id: 'scientific_research',
     name: 'Scientific Research Agent',
-    responsibility: 'Synthesize peer-reviewed literature across biotech, molecular biology, medicine, physics, chemistry, and AI; identify gaps and contradictions.',
+    responsibility: 'Synthesize peer-reviewed literature across biotech, molecular biology, medicine, physics, chemistry, and AI; validate claim support and identify gaps.',
     tools: ['europe_pmc', 'pubmed', 'crossref', 'openalex'],
-    evaluationCriteria: ['zero_fabricated_citations', 'verified_doi_pmid', 'evidence_separation']
+    evaluationCriteria: ['zero_fabricated_citations', 'verified_doi_pmid', 'claim_source_alignment', 'evidence_separation']
   },
   knowledge_retrieval: {
     id: 'knowledge_retrieval',
@@ -62,8 +61,8 @@ export const AGENT_REGISTRY = {
   verification: {
     id: 'verification',
     name: 'Verification Agent',
-    responsibility: 'Audit draft outputs against retrieved evidence, separate verified facts from hypotheses/unknowns, flag errors.',
-    tools: ['citation_verifier'],
+    responsibility: 'Audit draft outputs against retrieved abstracts/full texts, verify claim support, block fabricated citations, and flag unknowns.',
+    tools: ['citation_verifier', 'claim_support_auditor'],
     evaluationCriteria: ['hallucination_suppression', 'epistemic_calibration']
   },
   memory_management: {
@@ -83,9 +82,9 @@ export const AGENT_REGISTRY = {
   final_response: {
     id: 'final_response',
     name: 'Final Response Agent',
-    responsibility: 'Deliver clear conclusions, verified evidence, concise reasoning summaries, and uncertainty in English/Tanglish/Tamil without leaking private chain-of-thought.',
-    tools: ['language_formatter'],
-    evaluationCriteria: ['clarity', 'conciseness', 'honest_uncertainty']
+    responsibility: 'Deliver complete, verified answers in English/Tanglish/Tamil with clear evidence levels and honest uncertainty.',
+    tools: ['language_formatter', 'completeness_monitor'],
+    evaluationCriteria: ['clarity', 'completeness', 'honest_uncertainty']
   }
 };
 
@@ -105,7 +104,7 @@ export function classifyTask(message, { hasImage = false, hasAttachment = false,
     };
   }
 
-  const isResearch = /\b(biotech|biotechnology|crispr|pcr|elisa|dna|rna|protein|enzyme|kinetics|microbiology|genetics|pharma|molecular|cell|bacteria|virus|pubmed|doi|paper|journal|peer[- ]reviewed|clinical trial|study|literature|hypothesis|experiment|assay|drug|vaccine|medicine|pathology)\b/i.test(lower);
+  const isResearch = /\b(biotech|biotechnology|crispr|cas9|base edit|prime edit|pcr|qpcr|elisa|dna|rna|mrna|lnp|nanoparticle|protein|enzyme|amylase|kinetics|michaelis|microbiology|genetics|pharma|molecular|cell|bacteria|pseudomonas|phage|bacteriophage|antibiotic|biofilm|virus|car-?t|cytokine|immunogenicity|pubmed|doi|paper|journal|peer[- ]reviewed|clinical trial|study|literature|hypothesis|experiment|assay|drug|vaccine|medicine|pathology|bioreactor|fermentation|gene therapy|aav)\b/i.test(lower);
   const isCoding = /\b(code|bug|debug|refactor|javascript|python|java|html|css|sql|api|worker|algorithm|regex|function|class|test|security review|architecture|github|docker|linux|script|error|exception|typescript|react|node)\b/i.test(lower);
   const isMath = /\b(calculate|equation|derive|integral|derivative|matrix|probability|statistics|p-value|molarity|dilution|stoichiometry|solve|formula|theorem|proof|percentage|ratio|anova|t-test|regression|km|vmax)\b/i.test(lower);
   const isAutonomous = /\b(execute plan|autonomous|step[- ]by[- ]step plan|workflow|roadmap|action plan|build a plan|subtasks|project plan|automate)\b/i.test(lower);
@@ -146,27 +145,32 @@ export function classifyTask(message, { hasImage = false, hasAttachment = false,
   };
 }
 
-export function buildAgentSystemPrompt(classification, baseSystemPrompt = '', researchSources = [], memoryItems = []) {
+export function buildAgentSystemPrompt(classification, baseSystemPrompt = '', researchSources = [], memoryItems = [], researchMeta = null) {
   const lines = [];
   if (baseSystemPrompt) lines.push(baseSystemPrompt);
 
   lines.push(
-    'ACTLEO MASTER BRAIN — EPISTEMIC & COGNITIVE DIRECTIVES:',
-    '- Do NOT expose private internal chain-of-thought. Provide clear conclusions, verified evidence, concise reasoning summaries, and honest uncertainty.',
-    '- Clearly distinguish: (1) Verified/Retrieved Evidence, (2) AI Interpretation, (3) Hypothesis, and (4) Unknown/Unverified Information.',
-    '- Never invent scientific papers, authors, DOIs, PMIDs, experimental results, or citations.',
+    'ACTLEO MASTER BRAIN — EPISTEMIC & RELIABILITY DIRECTIVES:',
+    '- Do NOT expose private internal chain-of-thought. Finish every sentence cleanly and never leave a response mid-thought.',
+    '- Clearly distinguish: (1) Established Findings (supported by retrieved peer-reviewed sources), (2) Preliminary / Preprint Evidence, (3) Hypotheses / Mechanisms, and (4) Unknowns / Evidence Gaps.',
+    '- NEVER invent scientific papers, authors, DOIs, PMIDs, experimental statistics, or citations.',
     '- Challenge flawed assumptions constructively; never blindly agree with the user or prior unverified claims.',
-    '- Never claim model-weight training occurred; persistent memory is context/RAG only.'
+    '- Never claim a database or tool succeeded if its execution report indicates failure or zero hits.'
   );
 
   if (classification.domain === 'research') {
-    lines.push('SCIENTIFIC RESEARCH AGENT MODE: Prioritize peer-reviewed evidence, evaluate methodology/controls/sample sizes, highlight research gaps and contradictions, and cite ONLY verified DOIs/PMIDs provided in RETRIEVED PEER-REVIEWED EVIDENCE below.');
+    lines.push(
+      'SCIENTIFIC RESEARCH AGENT MODE:',
+      '- Attach the exact retrieved source tag ([S1], [S2], ...) immediately after EVERY empirical claim it supports.',
+      '- Cite ONLY source tags, DOIs, and PMIDs explicitly listed in VERIFIED RETRIEVED EVIDENCE below.',
+      '- Check whether each source abstract/full-text excerpt actually supports the claim before citing it; flag preprints as preliminary.'
+    );
   } else if (classification.domain === 'coding') {
-    lines.push('CODING & ENGINEERING AGENT MODE: Deliver clean, maintainable, secure code; flag security risks, edge cases, and suggest concrete tests. Never advise running untrusted code directly on production.');
+    lines.push('CODING & ENGINEERING AGENT MODE: Deliver clean, maintainable, secure code; flag security risks, edge cases, and suggest concrete tests.');
   } else if (classification.domain === 'math') {
     lines.push('MATHEMATICAL ANALYSIS AGENT MODE: Show clear formula setup, check units/dimensions at every step, verify arithmetic, and state boundary assumptions.');
   } else if (classification.domain === 'autonomous') {
-    lines.push('AUTONOMOUS EXECUTION & STRATEGIC PLANNING MODE: Structure the plan as OBJECTIVE -> SUBTASKS & DEPENDENCIES -> TOOLS/RESEARCH -> APPROVAL GATES -> VERIFICATION -> NEXT LOGICAL ACTION. Flag any consequential action (spending money, publishing, external messages, deleting data, production edits) as [APPROVAL REQUIRED].');
+    lines.push('AUTONOMOUS EXECUTION & STRATEGIC PLANNING MODE: Structure the plan as OBJECTIVE -> SUBTASKS & DEPENDENCIES -> TOOLS/RESEARCH -> APPROVAL GATES -> VERIFICATION -> NEXT LOGICAL ACTION. Flag any consequential action as [APPROVAL REQUIRED].');
   } else if (classification.domain === 'reasoning') {
     lines.push('ADVANCED REASONING & CRITICAL THINKING MODE: Break down the problem, surface hidden assumptions, weigh alternatives/risks, and give a justified recommendation.');
   }
@@ -180,10 +184,24 @@ export function buildAgentSystemPrompt(classification, baseSystemPrompt = '', re
 
   if (researchSources.length) {
     lines.push(
-      'RETRIEVED PEER-REVIEWED EVIDENCE (verified metadata — cite ONLY from these):',
-      ...researchSources.slice(0, 6).map((s, i) =>
-        `[${i + 1}] ${s.title} (${s.journal}, ${s.year}) | ${s.authors} | DB: ${s.database}${s.doi ? ' | DOI: ' + s.doi : ''}${s.pmid ? ' | PMID: ' + s.pmid : ''} | Note: ${s.abstractSnippet}`
-      )
+      'VERIFIED RETRIEVED EVIDENCE (cite ONLY using [S1]..[Sn] and their exact DOI/PMID):',
+      ...researchSources.slice(0, 6).map((s, i) => {
+        const sid = s.sourceId || `S${i + 1}`;
+        const abs = s.abstractText ? s.abstractText.slice(0, 1200) : (s.abstractSnippet || 'Abstract unavailable.');
+        const ft = s.fullTextOpened && s.fullTextExcerpt ? ` | Open-Access Full-Text Excerpt: ${s.fullTextExcerpt.slice(0, 800)}` : '';
+        return `[${sid}] ${s.title} (${s.journal}, ${s.year}) | Authors: ${s.authors} | DB: ${s.database} | Class: ${s.evidenceClass || 'peer_reviewed_verified'} | Relevance: ${s.relevanceScore ?? 'n/a'}${s.doi ? ' | DOI: ' + s.doi : ''}${s.pmid ? ' | PMID: ' + s.pmid : ''}${s.pmcid ? ' | PMCID: ' + s.pmcid : ''} | Abstract: ${abs}${ft}`;
+      })
+    );
+  } else if (classification.needsResearch) {
+    const failedInfo = Array.isArray(researchMeta?.databasesFailed) && researchMeta.databasesFailed.length
+      ? ` Failed/unavailable databases: ${researchMeta.databasesFailed.map(d => `${d.database} (${d.error})`).join('; ')}.`
+      : '';
+    const rejectedInfo = researchMeta?.rejectedCount
+      ? ` ${researchMeta.rejectedCount} unrelated/retracted candidate record(s) were rejected.`
+      : '';
+    lines.push(
+      'VERIFIED RETRIEVED EVIDENCE: NONE (0 relevant peer-reviewed records passed verification).' + failedInfo + rejectedInfo,
+      'MANDATORY ZERO-EVIDENCE RULE: Explicitly state at the start that no relevant peer-reviewed papers were retrieved for this query. Do NOT invent DOIs, PMIDs, or paper titles. Label any general textbook background clearly as "General Background (Unverified by Live Literature Retrieval)".'
     );
   }
 

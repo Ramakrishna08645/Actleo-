@@ -1,21 +1,22 @@
-// Actleo Master Brain — Production Cloudflare Worker Gateway (Phases 1–12)
+// Actleo Master Brain — Production Cloudflare Worker Gateway (v3 Research & Reliability)
 // - Sole External AI Provider: Google Gemini (exclusive single-provider architecture)
 // - Endpoints:
-//   GET  /api/health          — Architecture, Gemini secret status, D1 status, 12-agent registry, budget usage
-//   POST /api/ai              — 12-Agent Gemini Brain Orchestrator (text, image, PDF/doc multimodal)
-//   POST /api/research        — 4-Database Peer-Reviewed Research (Europe PMC, PubMed, Crossref, OpenAlex)
+//   GET  /api/health              — Architecture, Gemini secret status, D1 status, 12-agent registry, budget usage
+//   POST /api/ai                  — 12-Agent Gemini Brain Orchestrator + stateful continuation (action: 'continue')
+//   POST /api/research            — 4-Database Verified Scientific Retrieval (Europe PMC, PubMed efetch, Crossref, OpenAlex)
+//   POST /api/media/generate-image— $0 Free Cloudflare Workers AI Photo Generator
 //   GET/POST/PATCH/DELETE /api/memory — Persistent Semantic Memory (Cloudflare D1 + Gemini embeddings)
-//   POST /api/autonomy/plan   — Approval-Gated Autonomous Task Execution Planner
-//   GET  /api/audit           — Server-side execution & security audit log
+//   POST /api/autonomy/plan       — Approval-Gated Autonomous Task Execution Planner
+//   GET  /api/audit               — Server-side execution & security audit log
 
 import { callGemini, sanitizeErrorText } from './gemini.js';
 import { AGENT_REGISTRY } from './agents.js';
-import { runBrainOrchestration, generateAutonomousPlan } from './orchestrator.js';
+import { runBrainOrchestration, continueBrainResponse, generateAutonomousPlan } from './orchestrator.js';
 import { searchPeerReviewedLiterature } from './research.js';
 import { hasD1, listMemories, saveMemory, updateMemory, deleteMemory, MEMORY_CATEGORIES } from './memory.js';
 import { generateFreeImage } from './media.js';
 
-const MAX_TEXT_BODY_BYTES = 128 * 1024;        // 128 KB for text/code payloads
+const MAX_TEXT_BODY_BYTES = 128 * 1024;            // 128 KB for text/code/continuation payloads
 const MAX_MULTIMODAL_BODY_BYTES = 6 * 1024 * 1024; // 6 MB for image/PDF payloads
 const MAX_MESSAGE_CHARS = 16000;
 const MAX_SYSTEM_CHARS = 8000;
@@ -113,7 +114,7 @@ function normalizeHistory(rawHistory) {
   for (const item of rawHistory.slice(-MAX_HISTORY_TURNS)) {
     if (!item || typeof item !== 'object') continue;
     const role = item.role === 'user' ? 'user' : 'model';
-    const text = String(item.text || '').trim().slice(0, 1400);
+    const text = String(item.text || '').trim().slice(0, 2600);
     if (!text) continue;
     if (cleaned.length === 0 && role !== 'user') continue;
     if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === role) {
@@ -193,16 +194,20 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
       return jsonResponse({ ok: false, error: 'Method not allowed. Use GET.' }, 405, { Allow: 'GET' });
     }
     const gemCfg = Boolean(String(env?.GEMINI_API_KEY || '').trim());
+    const nvCfg = Boolean(String(env?.NVIDIA_API_KEY || '').trim());
     const d1Bound = hasD1(env);
     const today = new Date().toISOString().slice(0, 10);
     const usedToday = dailyCounter.day === today ? dailyCounter.count : 0;
     return jsonResponse({
       ok: true,
       service: 'actleo-gateway',
+      assistantName: 'Ace',
       architecture: 'actleo-gemini-brain-v2',
+      researchEngine: 'v3-verified',
       provider: 'gemini',
       providers: {
-        gemini: { configured: gemCfg }
+        gemini: { configured: gemCfg },
+        nvidia: { configured: nvCfg }
       },
       agentCount: Object.keys(AGENT_REGISTRY).length,
       agents: Object.keys(AGENT_REGISTRY),
@@ -215,6 +220,8 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
         adaptiveGeminiTiers: gemCfg,
         multiAgentOrchestration: gemCfg,
         peerReviewedResearch: true,
+        evidenceValidationAndAudit: true,
+        truncationDetectionAndContinuation: true,
         multimodalPdfAndVision: gemCfg,
         autonomousPlanning: gemCfg,
         workersAiImage: Boolean(env?.AI && typeof env.AI.run === 'function')
@@ -240,14 +247,14 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(res, res.status || (res.ok ? 200 : 502));
   }
 
-    // 2. POST /api/research (4-Database Peer-Reviewed Retrieval)
+  // 2. POST /api/research (4-Database Verified Scientific Retrieval)
   if (url.pathname === '/api/research') {
     const parsed = await guardRequest(request, env, { allowedMethods: ['POST'], maxBytes: MAX_TEXT_BODY_BYTES });
     if (parsed.errorResponse) return parsed.errorResponse;
     const q = typeof parsed.payload?.query === 'string' ? parsed.payload.query.trim() : '';
     if (!q) return jsonResponse({ ok: false, error: 'query is required.' }, 400);
     const result = await searchPeerReviewedLiterature(q, fetchFn);
-    await recordAudit(env, 'research', result.ok ? 'ok' : 'failed', `${q.slice(0, 60)} (${result.sourceCount || 0} sources)`);
+    await recordAudit(env, 'research', result.ok ? 'ok' : 'failed', `${q.slice(0, 60)} (${result.sourceCount || 0} accepted, ${result.rejectedCount || 0} rejected)`);
     return jsonResponse(result, result.ok ? 200 : 502);
   }
 
@@ -315,11 +322,32 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse({ ok: true, storageMode: 'isolate_memory', logs: auditBuffer.slice(0, 40) }, 200);
   }
 
-  // 6. POST /api/ai (12-Agent Gemini-Only Master Brain)
+  // 6. POST /api/ai (12-Agent Gemini-Only Master Brain + Stateful Continuation)
   if (url.pathname === '/api/ai') {
     const parsed = await guardRequest(request, env, { allowedMethods: ['POST'], maxBytes: MAX_MULTIMODAL_BODY_BYTES });
     if (parsed.errorResponse) return parsed.errorResponse;
     const { payload, bodyBytes } = parsed;
+
+    // 6a. Stateful continuation mode (preserves researchContext, never repeats prior text)
+    if (payload?.action === 'continue') {
+      const systemPrompt = typeof payload?.systemPrompt === 'string' ? payload.systemPrompt.trim().slice(0, MAX_SYSTEM_CHARS) : '';
+      const tier = payload?.tier === 'fast' ? 'fast' : 'deep';
+      const providerMode = ['auto', 'gemini', 'nvidia'].includes(payload?.providerMode) ? payload.providerMode : 'auto';
+      const cont = await continueBrainResponse({
+        providerMode,
+        env,
+        continuationContext: payload?.continuationContext,
+        systemPrompt,
+        tier,
+        callGeminiFn: callGemini,
+        fetchFn
+      });
+      await recordAudit(env, 'ai_continue', cont.ok ? 'ok' : 'failed', cont.completionStatus || cont.error || '');
+      if (!cont.ok) {
+        return jsonResponse({ ...cont, error: sanitizeErrorText(cont.error, env) }, cont.status || 502);
+      }
+      return jsonResponse(cont, 200);
+    }
 
     const message = typeof payload?.message === 'string' ? payload.message.trim() : '';
     const systemPrompt = typeof payload?.systemPrompt === 'string' ? payload.systemPrompt.trim().slice(0, MAX_SYSTEM_CHARS) : '';
@@ -356,6 +384,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
 
     const history = normalizeHistory(payload?.history);
     const tier = payload?.tier === 'deep' ? 'deep' : 'fast';
+    const providerMode = ['auto', 'gemini', 'nvidia'].includes(payload?.providerMode) ? payload.providerMode : 'auto';
     const autoResearch = payload?.autoResearch !== false;
     const effectiveMsg = message || (hasAttachment ? `Analyze this attached file (${attachment.name}) thoroughly.` : 'Describe and explain this image clearly.');
 
@@ -367,12 +396,13 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
       image,
       attachment,
       tier,
+      providerMode,
       autoResearch,
       callGeminiFn: callGemini,
       fetchFn
     });
 
-    await recordAudit(env, 'ai_brain', orch.ok ? 'ok' : 'failed', `${orch.domain || 'err'} | ${orch.modelUsed || orch.error || ''}`);
+    await recordAudit(env, 'ai_brain', orch.ok ? 'ok' : 'failed', `${orch.domain || 'err'} | ${orch.completionStatus || ''} | ${orch.modelUsed || orch.error || ''}`);
 
     if (!orch.ok) {
       return jsonResponse({ ...orch, error: sanitizeErrorText(orch.error, env) }, 502);
