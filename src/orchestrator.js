@@ -1,39 +1,38 @@
-// Actleo Phase 2 — Dual-AI Independent Orchestrator & Synthesis Reviewer
-// Runs Google Gemini and OpenAI independently in parallel on the exact same prompt & context,
-// then runs a separate Review & Synthesis stage to compare reasoning, flag disagreements,
-// surface uncertainty, and never equate model agreement with scientific truth.
+// Actleo Phases 2–9 — Central Intelligence Orchestrator (Gemini-Only)
+// Coordinates the 12 specialized Gemini internal agent workflows:
+// - Minimal-call complexity routing (1 fast call for trivial chat; auto-research + verification for complex/scientific tasks)
+// - Integrates Europe PMC, PubMed, Crossref, and OpenAlex for verified scientific evidence
+// - Integrates D1 semantic memory retrieval when bound
+// - Runs a Verification & Critical Thinking audit pass on deep/high-complexity queries
+// - Builds approval-gated autonomous execution plans
 
-const DUAL_GROUNDING_ADDENDUM = [
-  'EPISTEMIC & RESEARCH INTEGRITY RULES:',
-  '1. Explicitly distinguish: (a) Verified/retrieved evidence, (b) AI-generated interpretation, (c) Hypothesis, and (d) Unknown/unverified information.',
-  '2. Never invent citations, DOIs, paper titles, authors, page numbers, or experimental results.',
-  '3. State key assumptions, uncertainty, and missing evidence honestly.',
-  '4. Never treat Wikipedia or unverified social media posts as sufficient scientific proof.'
-].join(' ');
+import { AGENT_REGISTRY, classifyTask, buildAgentSystemPrompt } from './agents.js';
+import { searchPeerReviewedLiterature } from './research.js';
+import { listMemories, hasD1 } from './memory.js';
 
-function buildReviewPrompt(userMessage, geminiDraft, openaiDraft) {
+function buildVerificationPrompt(userMessage, draftReply, researchSources = []) {
+  const sourceLines = researchSources.length
+    ? researchSources.map((s, i) => `[${i + 1}] ${s.title} (${s.year}) DOI:${s.doi || 'none'} PMID:${s.pmid || 'none'}`).join('\n')
+    : 'No external peer-reviewed sources were retrieved for this query.';
+
   return [
-    'You are the independent Review & Synthesis stage for Actleo.',
-    'Two independent AI models (Model A: Google Gemini, Model B: OpenAI) answered the same user request.',
-    'Your job:',
-    '1. Compare both answers for factual consistency, methodological rigor, and reasoning quality.',
-    '2. Remember: Agreement between two AI models does NOT prove a claim is scientifically true.',
-    '3. If the models disagree on any substantive point, clearly explain the disagreement and why.',
-    '4. Separate retrieved/established facts from AI interpretation, hypotheses, and unresolved uncertainty.',
-    '5. Never invent citations, DOIs, or study results not already verified.',
-    '6. Produce ONE clear, helpful, honest final answer in the user\'s preferred language/style.',
-    'Return ONLY valid JSON with these exact keys:',
-    '{"agreementStatus":"agree"|"partial_disagreement"|"disagree","disagreements":["..."],"uncertainties":["..."],"finalReply":"..."}',
+    'You are ACTLEO\'s Critical Thinking & Verification Agent.',
+    'Audit the draft answer below for:',
+    '1. Unverified or fabricated citations, DOIs, PMIDs, or experimental numbers not present in RETRIEVED SOURCES.',
+    '2. Hidden flaws, contradictions, mathematical/unit errors, or blind agreement with a flawed user premise.',
+    '3. Clear separation between verified evidence, AI interpretation, hypothesis, and unknown information.',
+    'Do NOT expose private chain-of-thought. Return ONLY valid JSON with these exact keys:',
+    '{"verified":true|false,"criticalChecks":["..."],"uncertainties":["..."],"refinedReply":"..."}',
     '',
-    `USER REQUEST:\n${userMessage}`,
+    `USER REQUEST:\n${userMessage.slice(0, 2000)}`,
     '',
-    `MODEL A (Google Gemini) INDEPENDENT ANSWER:\n${geminiDraft.slice(0, 3500)}`,
+    `RETRIEVED SOURCES:\n${sourceLines}`,
     '',
-    `MODEL B (OpenAI) INDEPENDENT ANSWER:\n${openaiDraft.slice(0, 3500)}`
+    `DRAFT ANSWER:\n${draftReply.slice(0, 4000)}`
   ].join('\n');
 }
 
-function parseReviewJson(rawText) {
+function parseJsonObject(rawText) {
   const s = String(rawText || '').trim();
   const fenced = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1].trim() : s;
@@ -41,183 +40,201 @@ function parseReviewJson(rawText) {
   const end = candidate.lastIndexOf('}');
   if (start === -1 || end === -1 || end <= start) return null;
   try {
-    const obj = JSON.parse(candidate.slice(start, end + 1));
-    if (typeof obj?.finalReply === 'string' && obj.finalReply.trim()) {
-      return {
-        agreementStatus: ['agree', 'partial_disagreement', 'disagree'].includes(obj.agreementStatus)
-          ? obj.agreementStatus
-          : 'partial_disagreement',
-        disagreements: Array.isArray(obj.disagreements) ? obj.disagreements.map(String).filter(Boolean).slice(0, 5) : [],
-        uncertainties: Array.isArray(obj.uncertainties) ? obj.uncertainties.map(String).filter(Boolean).slice(0, 5) : [],
-        finalReply: obj.finalReply.trim()
-      };
-    }
-  } catch (_) {}
-  return null;
+    return JSON.parse(candidate.slice(start, end + 1));
+  } catch (_) {
+    return null;
+  }
 }
 
-export async function runDualOrchestration({
+export async function runBrainOrchestration({
   env,
   message,
-  history,
-  systemPrompt,
-  image,
-  mode = 'dual',
-  callGemini,
-  callOpenAI,
+  history = [],
+  systemPrompt = '',
+  image = null,
+  attachment = null,
+  tier = 'fast',
+  autoResearch = true,
+  callGeminiFn,
   fetchFn = fetch
 }) {
-  const groundedSystem = [systemPrompt, DUAL_GROUNDING_ADDENDUM].filter(Boolean).join('\n\n');
-  const payload = { message, history, systemPrompt: groundedSystem, image };
+  const classification = classifyTask(message, {
+    hasImage: Boolean(image),
+    hasAttachment: Boolean(attachment),
+    requestedTier: tier
+  });
 
-  // Single-provider explicit override (e.g., for testing or single-provider mode)
-  if (mode === 'gemini') {
-    const g = await callGemini(env, payload, fetchFn);
-    if (g.ok) {
-      return {
-        ok: true,
-        modeUsed: 'single-gemini',
-        providerUsed: 'gemini',
-        modelUsed: g.model,
-        reply: g.text,
-        agreementStatus: 'single_provider',
-        disagreements: [],
-        uncertainties: [],
-        warnings: ['Single-provider mode (Gemini only); independent second opinion was not requested.'],
-        providerErrors: {}
-      };
-    }
-    return { ok: false, error: 'Gemini provider failed.', providerErrors: { gemini: g.error } };
+  // 1. Knowledge Retrieval + Scientific Research (in parallel when needed, zero wasted calls on trivial chat)
+  let researchSources = [];
+  let memoryItems = [];
+  const parallelTasks = [];
+
+  if (autoResearch && classification.needsResearch) {
+    parallelTasks.push(
+      searchPeerReviewedLiterature(message, fetchFn)
+        .then(r => { if (r?.ok && Array.isArray(r.sources)) researchSources = r.sources; })
+        .catch(() => {})
+    );
   }
-
-  if (mode === 'openai') {
-    const o = await callOpenAI(env, payload, fetchFn);
-    if (o.ok) {
-      return {
-        ok: true,
-        modeUsed: 'single-openai',
-        providerUsed: 'openai',
-        modelUsed: o.model,
-        reply: o.text,
-        agreementStatus: 'single_provider',
-        disagreements: [],
-        uncertainties: [],
-        warnings: ['Single-provider mode (OpenAI only); independent second opinion was not requested.'],
-        providerErrors: {}
-      };
-    }
-    return { ok: false, error: 'OpenAI provider failed.', providerErrors: { openai: o.error } };
+  if (classification.domain !== 'trivial' && hasD1(env)) {
+    parallelTasks.push(
+      listMemories(env, { query: message, topK: 5 }, fetchFn)
+        .then(r => { if (r?.ok && Array.isArray(r.items)) memoryItems = r.items; })
+        .catch(() => {})
+    );
   }
+  if (parallelTasks.length) await Promise.all(parallelTasks);
 
-  // Dual-AI Independent Parallel Execution (Default)
-  const [gemRes, oaRes] = await Promise.all([
-    callGemini(env, payload, fetchFn),
-    callOpenAI(env, payload, fetchFn)
-  ]);
+  // 2. Primary Specialized Agent Call (Google Gemini)
+  const fullSystemPrompt = buildAgentSystemPrompt(classification, systemPrompt, researchSources, memoryItems);
+  const primary = await callGeminiFn(
+    env,
+    {
+      message,
+      history,
+      systemPrompt: fullSystemPrompt,
+      image,
+      attachment,
+      tier: classification.tier
+    },
+    fetchFn
+  );
 
-  const providerErrors = {};
-  const warnings = [];
-  if (!gemRes.ok) providerErrors.gemini = gemRes.error;
-  if (!oaRes.ok) providerErrors.openai = oaRes.error;
-
-  // Case 1: Both failed
-  if (!gemRes.ok && !oaRes.ok) {
+  if (!primary.ok) {
     return {
       ok: false,
-      error: 'Both AI providers (Gemini and OpenAI) failed.',
-      providerErrors
+      error: 'Gemini provider request failed.',
+      providerErrors: { gemini: primary.error }
     };
   }
 
-  // Case 2: Only one succeeded — report failure honestly with warning
-  if (gemRes.ok && !oaRes.ok) {
-    warnings.push(`Secondary provider (OpenAI) failed (${oaRes.error}). Returning Google Gemini's answer without independent second-model review.`);
-    return {
-      ok: true,
-      modeUsed: 'fallback-gemini',
-      providerUsed: 'gemini',
-      modelUsed: gemRes.model,
-      reply: gemRes.text,
-      agreementStatus: 'single_provider_fallback',
-      disagreements: [],
-      uncertainties: ['Independent secondary provider (OpenAI) was unavailable for cross-review.'],
-      warnings,
-      providerErrors,
-      independentAnswers: { gemini: { model: gemRes.model, text: gemRes.text } }
-    };
+  let finalReply = primary.text;
+  let criticalChecks = [];
+  let uncertainties = [];
+  let verificationRan = false;
+  let totalCalls = 1;
+
+  // 3. Optional Critical Thinking & Verification Pass (only for high-complexity / deep tasks to avoid wasted calls)
+  if (classification.needsVerification && primary.text.length > 20) {
+    const verifyRes = await callGeminiFn(
+      env,
+      {
+        message: buildVerificationPrompt(message, primary.text, researchSources),
+        history: [],
+        systemPrompt: 'You are a strict scientific, logical, and engineering verifier. Output valid JSON only.',
+        tier: 'fast',
+        temperature: 0.1
+      },
+      fetchFn
+    );
+    totalCalls += 1;
+    if (verifyRes.ok) {
+      const parsed = parseJsonObject(verifyRes.text);
+      if (parsed && typeof parsed.refinedReply === 'string' && parsed.refinedReply.trim()) {
+        finalReply = parsed.refinedReply.trim();
+        criticalChecks = Array.isArray(parsed.criticalChecks) ? parsed.criticalChecks.map(String).filter(Boolean).slice(0, 4) : [];
+        uncertainties = Array.isArray(parsed.uncertainties) ? parsed.uncertainties.map(String).filter(Boolean).slice(0, 4) : [];
+        verificationRan = true;
+      }
+    }
   }
 
-  if (!gemRes.ok && oaRes.ok) {
-    warnings.push(`Primary provider (Gemini) failed (${gemRes.error}). Returning OpenAI's answer without independent Gemini review.`);
-    return {
-      ok: true,
-      modeUsed: 'fallback-openai',
-      providerUsed: 'openai',
-      modelUsed: oaRes.model,
-      reply: oaRes.text,
-      agreementStatus: 'single_provider_fallback',
-      disagreements: [],
-      uncertainties: ['Primary provider (Google Gemini) was unavailable for cross-review.'],
-      warnings,
-      providerErrors,
-      independentAnswers: { openai: { model: oaRes.model, text: oaRes.text } }
-    };
-  }
+  return {
+    ok: true,
+    architecture: 'actleo-gemini-brain-v2',
+    providerUsed: 'gemini',
+    modelUsed: primary.model,
+    tierUsed: classification.tier,
+    domain: classification.domain,
+    complexity: classification.complexity,
+    agentsUsed: classification.agents.map(id => AGENT_REGISTRY[id]?.name || id),
+    geminiCallsUsed: totalCalls,
+    verificationRan,
+    reply: finalReply,
+    criticalChecks,
+    uncertainties,
+    retrievedSources: researchSources.map(s => ({
+      database: s.database,
+      title: s.title,
+      year: s.year,
+      doi: s.doi,
+      pmid: s.pmid,
+      url: s.url
+    })),
+    retrievedMemoryCount: memoryItems.length,
+    usage: primary.usage || null,
+    warnings: [],
+    providerErrors: {}
+  };
+}
 
-  // Case 3: Both succeeded — run separate Review & Synthesis stage
-  const reviewPrompt = buildReviewPrompt(message, gemRes.text, oaRes.text);
-  let reviewRes = await callGemini(env, {
-    message: reviewPrompt,
-    history: [],
-    systemPrompt: 'You are a strict, neutral scientific and technical synthesis reviewer. Output valid JSON only.',
-    image: null
-  }, fetchFn);
+export async function generateAutonomousPlan({ env, objective, context = '', callGeminiFn, fetchFn = fetch }) {
+  const cleanObj = String(objective || '').trim().slice(0, 1500);
+  if (!cleanObj) return { ok: false, status: 400, error: 'objective is required.' };
 
-  if (!reviewRes.ok) {
-    reviewRes = await callOpenAI(env, {
-      message: reviewPrompt,
+  const prompt = [
+    'Create a controlled autonomous execution plan following:',
+    'OBJECTIVE -> ANALYSIS -> SUBTASKS & DEPENDENCIES -> TOOLS -> APPROVAL GATES -> VERIFICATION -> RECOVERY -> NEXT ACTION.',
+    'Mandatory rule: Any step involving spending money, publishing content, sending external messages, deleting data, or production edits MUST set "requiresApproval": true.',
+    'Return ONLY valid JSON:',
+    '{"objective":"...","analysis":"...","steps":[{"id":1,"title":"...","tool":"...","dependsOn":[],"requiresApproval":false,"verification":"...","recovery":"..."}],"nextAction":"..."}',
+    '',
+    `OBJECTIVE: ${cleanObj}`,
+    context ? `CONTEXT: ${String(context).slice(0, 1500)}` : ''
+  ].filter(Boolean).join('\n');
+
+  const res = await callGeminiFn(
+    env,
+    {
+      message: prompt,
       history: [],
-      systemPrompt: 'You are a strict, neutral scientific and technical synthesis reviewer. Output valid JSON only.',
-      image: null
-    }, fetchFn);
+      systemPrompt: 'You are ACTLEO\'s Strategic Planning & Autonomous Execution Agent. Output strict JSON only.',
+      tier: 'deep',
+      temperature: 0.2
+    },
+    fetchFn
+  );
+
+  if (!res.ok) {
+    return { ok: false, status: 502, error: res.error };
   }
 
-  const parsed = reviewRes.ok ? parseReviewJson(reviewRes.text) : null;
-  if (parsed) {
+  const parsed = parseJsonObject(res.text);
+  if (!parsed || !Array.isArray(parsed.steps)) {
     return {
       ok: true,
-      modeUsed: 'dual-synthesized',
-      providerUsed: 'gemini+openai',
-      modelUsed: `${gemRes.model} + ${oaRes.model} (reviewed by ${reviewRes.model})`,
-      reply: parsed.finalReply,
-      agreementStatus: parsed.agreementStatus,
-      disagreements: parsed.disagreements,
-      uncertainties: parsed.uncertainties,
-      warnings,
-      providerErrors,
-      independentAnswers: {
-        gemini: { model: gemRes.model, text: gemRes.text },
-        openai: { model: oaRes.model, text: oaRes.text }
+      status: 200,
+      modelUsed: res.model,
+      plan: {
+        objective: cleanObj,
+        analysis: 'Structured JSON parse fallback; inspect raw plan below.',
+        steps: [{ id: 1, title: res.text.slice(0, 600), tool: 'manual_review', dependsOn: [], requiresApproval: true, verification: 'User review', recovery: 'Adjust objective' }],
+        nextAction: 'Review and approve step 1.'
       }
     };
   }
 
-  // If the review stage itself failed or returned non-JSON, report both answers transparently
-  warnings.push('Review/synthesis stage could not parse structured comparison; presenting both independent answers directly.');
+  // Enforce mandatory approval safety gate on any risky keyword even if model forgot
+  const riskyRe = /\b(pay|spend|buy|purchase|publish|post|send|email|whatsapp|sms|delete|remove|drop|deploy|production|transfer|upi|bank)\b/i;
+  const safeSteps = parsed.steps.slice(0, 12).map((st, idx) => ({
+    id: Number(st.id) || (idx + 1),
+    title: String(st.title || `Step ${idx + 1}`).slice(0, 240),
+    tool: String(st.tool || 'analysis').slice(0, 60),
+    dependsOn: Array.isArray(st.dependsOn) ? st.dependsOn : [],
+    requiresApproval: Boolean(st.requiresApproval) || riskyRe.test(`${st.title || ''} ${st.tool || ''}`),
+    verification: String(st.verification || 'Verify output against objective').slice(0, 200),
+    recovery: String(st.recovery || 'Report failure and request user guidance').slice(0, 200)
+  }));
+
   return {
     ok: true,
-    modeUsed: 'dual-raw',
-    providerUsed: 'gemini+openai',
-    modelUsed: `${gemRes.model} + ${oaRes.model}`,
-    reply: `Google Gemini (${gemRes.model}):\n${gemRes.text}\n\nOpenAI (${oaRes.model}):\n${oaRes.text}`,
-    agreementStatus: 'unreviewed',
-    disagreements: [],
-    uncertainties: ['Synthesis review unavailable; inspect both independent answers above.'],
-    warnings,
-    providerErrors,
-    independentAnswers: {
-      gemini: { model: gemRes.model, text: gemRes.text },
-      openai: { model: oaRes.model, text: oaRes.text }
+    status: 200,
+    modelUsed: res.model,
+    plan: {
+      objective: String(parsed.objective || cleanObj),
+      analysis: String(parsed.analysis || ''),
+      steps: safeSteps,
+      nextAction: String(parsed.nextAction || 'Approve the first actionable step.')
     }
   };
 }
