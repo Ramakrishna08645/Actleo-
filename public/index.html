@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Actleo" />
-  <title>Actleo AI Assistant</title>
+  <title>Ace — Personal AI Companion</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -142,7 +142,7 @@
           <div class="mt-4 flex items-center justify-center gap-2">
             <button id="petTalkBtn" type="button" class="px-5 py-2.5 rounded-full text-xs font-semibold bg-gradient-to-r from-cyan-400 to-indigo-400 text-slate-950 hover:opacity-95 shadow-[0_0_24px_rgba(34,211,238,0.35)] cursor-pointer flex items-center gap-1.5">
               <i data-lucide="mic" class="w-4 h-4"></i>
-              <span>Talk to Actleo</span>
+              <span>Talk to Ace</span>
             </button>
             <button id="handsFreeBtn" type="button" class="px-3.5 py-2.5 rounded-full glass text-xs font-medium text-sky-200 hover:border-cyan-400/50 transition cursor-pointer" title="Auto-listen after Actleo speaks">
               Hands-Free: Off
@@ -183,7 +183,7 @@
             <button id="docUploadBtn" type="button" class="p-2 rounded-xl text-sky-300 hover:bg-sky-500/15 transition cursor-pointer" title="Attach PDF, CSV, TXT, or code file">
               <i data-lucide="paperclip" class="w-4 h-4"></i>
             </button>
-            <input id="chatInput" type="text" autocomplete="off" placeholder="Ask Actleo anything..." class="flex-1 min-w-0 bg-transparent py-2 text-sm text-white placeholder-slate-400 focus:outline-none" />
+            <input id="chatInput" type="text" autocomplete="off" placeholder="Ask Ace anything..." class="flex-1 min-w-0 bg-transparent py-2 text-sm text-white placeholder-slate-400 focus:outline-none" />
             <button id="micInputBtn" type="button" class="p-2 rounded-xl text-cyan-300 hover:bg-cyan-500/15 transition cursor-pointer" title="Voice Input">
               <i data-lucide="mic" class="w-4 h-4"></i>
             </button>
@@ -225,6 +225,17 @@
             </div>
           </form>
           <p id="apiDiagText" class="text-[11px] text-slate-400 hidden"></p>
+          <div class="pt-2 border-t border-sky-400/15 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-semibold text-cyan-300">AI Engine (Gemini + NVIDIA NIM)</p>
+              <p class="text-[11px] text-slate-400">Auto fails over to NVIDIA NIM if Gemini hits 503/429.</p>
+            </div>
+            <select id="providerModeSelect" class="rounded-xl bg-slate-950/90 border border-sky-400/30 px-2.5 py-1.5 text-xs text-cyan-200 focus:outline-none focus:border-cyan-400 cursor-pointer">
+              <option value="auto">Auto (Gemini + NVIDIA)</option>
+              <option value="gemini">Gemini Only</option>
+              <option value="nvidia">NVIDIA NIM</option>
+            </select>
+          </div>
           <div class="pt-2 border-t border-sky-400/15 flex items-center justify-between gap-2">
             <div>
               <p class="text-xs font-semibold text-emerald-300">Biotech Research &amp; Coding Pro Mode</p>
@@ -340,7 +351,7 @@
         <div class="glass rounded-2xl p-4 space-y-3 border border-cyan-400/30">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm font-semibold text-white">Actleo Creative Studio ($0)</h2>
+              <h2 class="text-sm font-semibold text-white">Ace Creative Studio ($0)</h2>
               <p class="text-[11px] text-slate-400">Free AI Photo Gen (Workers AI), Photo Editor, Video Editor &amp; Motion Video Gen.</p>
             </div>
             <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-semibold">4 Tools</span>
@@ -396,7 +407,7 @@
             <input id="peOverlayText" type="text" placeholder="Optional caption / text overlay on photo..." class="w-full rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
             <div class="flex flex-wrap gap-2">
               <button id="photoDownloadBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer">Download PNG</button>
-              <button id="photoAskVisionBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-cyan-400/30 text-cyan-200 text-xs font-medium cursor-pointer">Ask Actleo Vision</button>
+              <button id="photoAskVisionBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-cyan-400/30 text-cyan-200 text-xs font-medium cursor-pointer">Ask Ace Vision</button>
             </div>
           </div>
 
@@ -983,9 +994,9 @@
         const title = document.getElementById('orbStatusTitle');
         if (!orb || !title) return;
         orb.classList.remove('speaking', 'listening');
-        if (m === 'speaking') { title.textContent = 'Actleo is speaking...'; }
-        else if (m === 'listening') { title.textContent = 'Actleo is listening...'; }
-        else if (m === 'processing') { title.textContent = 'Actleo is thinking...'; }
+        if (m === 'speaking') { title.textContent = 'Ace is speaking...'; }
+        else if (m === 'listening') { title.textContent = 'Ace is listening...'; }
+        else if (m === 'processing') { title.textContent = 'Ace is thinking...'; }
         else { title.textContent = 'Actleo is online'; }
       }
 
@@ -1697,6 +1708,7 @@
             checked: true,
             reachable: true,
             geminiConfigured: Boolean(d?.providers?.gemini?.configured),
+            nvidiaConfigured: Boolean(d?.providers?.nvidia?.configured),
             dailyCap: Number(d?.limits?.dailyCap) || 500,
             dailyUsed: Number(d?.limits?.dailyUsed) || 0,
             tokenRequired: Boolean(d?.auth?.tokenRequired)
@@ -1705,7 +1717,7 @@
           if (showToast) toast('Gateway health updated');
           return state.gatewayHealth;
         } catch (_) {
-          state.gatewayHealth = { checked: true, reachable: false, geminiConfigured: false, tokenRequired: false, dailyCap: 500, dailyUsed: 0 };
+          state.gatewayHealth = { checked: true, reachable: false, geminiConfigured: false, nvidiaConfigured: false, tokenRequired: false, dailyCap: 500, dailyUsed: 0 };
           renderBrain();
           if (showToast) toast('Backend gateway not reachable on this host');
           return state.gatewayHealth;
@@ -1780,7 +1792,7 @@
         const codingPrompt = `COMPUTER SCIENCE & CREATION ON ORDER: You are also an expert in Java, Python, C, C++, JavaScript, HTML/CSS, SQL, DSA, System Design, AI/ML, and Bioinformatics coding. Whenever the user asks you to create code, scripts, study guides, project plans, or documents, produce complete, ready-to-use output immediately.`;
         const easyTeacherPrompt = `EASY & SIMPLE TECHNIQUE TEACHER: Whenever the user asks to learn or understand any technique (biotech lab methods like PCR, Gel Electrophoresis, ELISA, Chromatography, Spectrophotometry, Cloning, Cell Culture, or any coding/stats/study technique), always teach it in super simple, friendly words with zero confusing jargon: (1) start with a 1-line real-life analogy so it clicks fast, (2) explain the steps simply (what happens and why), (3) point out key controls and common beginner mistakes, (4) give 1 real-world example, and (5) end with 1 quick, easy check question before moving on.`;
         const sys = [
-          `You are Actleo, the user's personal AI companion.`,
+          `You are Ace, the user's personal AI companion.`,
           state.masterUnlocked ? `MASTER MODE UNLOCKED: Combine multidisciplinary reasoning across biotech research, statistics & probability, coding, and everyday help. Never invent citations or claim certainty when evidence is missing.` : '',
           `Voice & Tone: ${toneMap[state.voiceScript] || toneMap.friendly}`,
           state.customScript ? `User's Custom Voice Script: ${state.customScript}` : '',
@@ -1804,11 +1816,13 @@
         })).filter(m => m.text);
 
         state.lastApiError = '';
+        state.lastApiErrorCategory = '';
+        state.lastResponseMeta = null;
         const headers = { 'Content-Type': 'application/json' };
         if (state.gatewayToken) headers['Authorization'] = `Bearer ${state.gatewayToken}`;
 
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 24000);
+        const t = setTimeout(() => ctrl.abort(), 65000);
         try {
           const r = await fetch('/api/ai', {
             method: 'POST',
@@ -1819,7 +1833,8 @@
               systemPrompt: sys,
               image: (imageObj && imageObj.base64) ? { mime: imageObj.mime || 'image/jpeg', base64: imageObj.base64 } : null,
               attachment: state.pendingAttachment && state.pendingAttachment.base64 ? { mime: state.pendingAttachment.mime, base64: state.pendingAttachment.base64, name: state.pendingAttachment.name } : null,
-              tier: state.masterUnlocked ? 'deep' : 'fast'
+              tier: state.masterUnlocked ? 'deep' : 'fast',
+              providerMode: state.providerMode || 'auto'
             }),
             signal: ctrl.signal
           });
@@ -1827,6 +1842,7 @@
           const d = await r.json().catch(() => ({}));
           if (!r.ok || !d.ok) {
             const errDetails = d?.providerErrors ? Object.entries(d.providerErrors).map(([k, v]) => `${k}: ${v}`).join(' | ') : '';
+            state.lastApiErrorCategory = d?.errorCategory || (r.status === 503 ? 'high_demand_503' : (r.status === 429 ? 'rate_limit_429' : 'provider_error'));
             state.lastApiError = [d?.error || `HTTP ${r.status}`, errDetails].filter(Boolean).join(' — ');
             return null;
           }
@@ -1835,31 +1851,91 @@
             ? d.warnings.filter(w => !/Single-provider mode.*was not requested/i.test(String(w)))
             : [];
           if (realWarnings.length) {
-            sections.push(`[Provider Notice]\n${realWarnings.join(' ')}`);
+            sections.push(`[System Notice]\n${realWarnings.join(' ')}`);
           }
           sections.push(String(d.reply || '').trim());
-          if (Array.isArray(d.disagreements) && d.disagreements.length) {
-            sections.push(`[Model Disagreements]\n- ${d.disagreements.join('\n- ')}`);
-          }
           if (state.pendingAttachment) {
             state.pendingAttachment = null;
             const dbar = document.getElementById('docPreviewBar');
             if (dbar) { dbar.classList.add('hidden'); dbar.classList.remove('flex'); }
           }
+          if (Array.isArray(d.toolExecutionLog) && d.toolExecutionLog.length) {
+            const okDbs = d.toolExecutionLog.filter(e => e.status === 'ok' || e.status === 'empty').map(e => e.database);
+            const failDbs = d.toolExecutionLog.filter(e => e.status === 'error' || e.status === 'timeout').map(e => `${e.database} (${e.error || e.status})`);
+            const audit = d.evidenceAudit || {};
+            const summaryParts = [
+              `Searched: ${okDbs.length ? okDbs.join(', ') : 'none succeeded'}`,
+              `Verified: ${(d.retrievedSources || []).length} (${audit.abstractsRetrievedCount || 0} abstracts, ${audit.fullTextOpenedCount || 0} open-access full text)`,
+              `Rejected off-topic/retracted: ${audit.rejectedCandidateCount || 0}`
+            ];
+            if (failDbs.length) summaryParts.push(`Unavailable: ${failDbs.join('; ')}`);
+            sections.push(`[Literature Tool Audit]\n${summaryParts.join(' | ')}`);
+          }
           if (Array.isArray(d.retrievedSources) && d.retrievedSources.length) {
-            sections.push(`[Verified Peer-Reviewed Sources]\n${d.retrievedSources.slice(0, 4).map((s, i) => `${i + 1}. ${s.title} (${s.year})${s.doi ? ' — DOI: ' + s.doi : (s.pmid ? ' — PMID: ' + s.pmid : '')}`).join('\n')}`);
+            sections.push(`[Verified Literature Sources]\n${d.retrievedSources.slice(0, 6).map((s, i) => `[${s.sourceId || ('S' + (i + 1))}] ${s.title} (${s.year})${s.evidenceClass === 'preprint_not_peer_reviewed' ? ' [Preprint]' : ''}${s.doi ? ' — DOI: ' + s.doi : (s.pmid ? ' — PMID: ' + s.pmid : '')}`).join('\n')}`);
           }
           if (Array.isArray(d.criticalChecks) && d.criticalChecks.length) {
-            sections.push(`[Critical Verification Notes]\n- ${d.criticalChecks.join('\n- ')}`);
+            sections.push(`[Evidence Verification Notes]\n- ${d.criticalChecks.join('\n- ')}`);
           }
           if (Array.isArray(d.uncertainties) && d.uncertainties.length) {
-            sections.push(`[Uncertainties / Missing Evidence]\n- ${d.uncertainties.join('\n- ')}`);
+            sections.push(`[Uncertainties / Evidence Gaps]\n- ${d.uncertainties.join('\n- ')}`);
           }
+          state.lastResponseMeta = {
+            isComplete: d.isComplete !== false,
+            completionStatus: d.completionStatus || 'complete',
+            researchContext: d.researchContext || null
+          };
           return sections.filter(Boolean).join('\n\n') || null;
         } catch (err) {
           clearTimeout(t);
-          state.lastApiError = err?.name === 'AbortError' ? 'Gateway request timed out' : (err?.message || 'Backend gateway unreachable');
+          state.lastApiErrorCategory = err?.name === 'AbortError' ? 'timeout' : 'network_error';
+          state.lastApiError = err?.name === 'AbortError' ? 'Gateway request timed out (65s)' : (err?.message || 'Backend gateway unreachable');
           return null;
+        }
+      }
+
+      async function continueGeminiLive(msgId) {
+        const msg = state.feed.find(m => m.id === msgId);
+        const ctx = msg?.meta?.researchContext || state.pendingContinuation?.researchContext;
+        if (!msg || !ctx) { toast('No incomplete response to continue'); return; }
+        setMode('processing');
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.gatewayToken) headers['Authorization'] = `Bearer ${state.gatewayToken}`;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 65000);
+        try {
+          const r = await fetch('/api/ai', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              action: 'continue',
+              continuationContext: { ...ctx, partialReply: msg.text },
+              tier: state.masterUnlocked ? 'deep' : 'fast',
+              providerMode: state.providerMode || 'auto'
+            }),
+            signal: ctrl.signal
+          });
+          clearTimeout(t);
+          const d = await r.json().catch(() => ({}));
+          setMode('standby');
+          if (!r.ok || !d.ok) {
+            toast(d?.error || 'Continuation failed — try again');
+            return;
+          }
+          const chunk = String(d.reply || '').trim();
+          if (chunk) {
+            msg.text = `${msg.text.trim()}\n\n${chunk}`;
+          }
+          msg.meta.incomplete = d.isComplete === false;
+          msg.meta.completionStatus = d.completionStatus || 'complete';
+          msg.meta.researchContext = d.researchContext || ctx;
+          if (!msg.meta.incomplete) state.pendingContinuation = null;
+          renderFeed();
+          if (chunk) speak(chunk);
+        } catch (err) {
+          clearTimeout(t);
+          setMode('standby');
+          toast(err?.name === 'AbortError' ? 'Continuation timed out' : 'Continuation failed');
         }
       }
 
@@ -2195,14 +2271,114 @@
       }
 
       async function handleOrder(raw, src = 'TEXT') {
-        const text = raw;
-        if (!text.trim()) return;
+        let text = String(raw || '').trim();
+        if (!text) return;
+
+        // Ace Wake-Word Detection ("Hey Ace ..." / "Ace ...")
+        const wakeOnly = /^(hey\s+ace|ok\s+ace|okay\s+ace|yo\s+ace|ace)[!.,?\s]*$/i.test(text);
+        if (wakeOnly) {
+          const wakeReply = state.lang === 'tn' ? 'Sollu macha! Ace ready-aa irukken.' : 'Yes! Ace is listening — tell me what to do.';
+          pushMsg('jarvis', wakeReply, { tag: 'Voice Control' });
+          speak(wakeReply);
+          return;
+        }
+        text = text.replace(/^(hey\s+ace|ok\s+ace|okay\s+ace|yo\s+ace|ace)[,:\s]+/i, '').trim() || text;
+
         const oid = `ORD-${String(state.orders.length + 1).padStart(3, '0')}`;
         state.orders.unshift({ id: oid, text, src, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
         persist(); renderTasksAndOrders();
 
         pushMsg('user', text, { oid });
         const low = text.trim().toLowerCase();
+
+        // Instant Ace Voice Control Commands (0ms local execution)
+        if (/^(stop speaking|stop voice|be quiet|quiet|shut up|mute voice|mute)$/i.test(low)) {
+          stopSpeaking();
+          state.voiceOn = false;
+          pushMsg('jarvis', 'Voice muted.', { tag: 'Voice Control' });
+          return;
+        }
+        if (/^(unmute voice|unmute|voice on|start speaking)$/i.test(low)) {
+          state.voiceOn = true;
+          const r = 'Voice is back on!';
+          pushMsg('jarvis', r, { tag: 'Voice Control' });
+          speak(r);
+          return;
+        }
+        if (/^(clear chat|reset chat|clean chat)$/i.test(low)) {
+          state.feed = [];
+          state.pendingContinuation = null;
+          renderFeed();
+          const r = 'Chat cleared.';
+          pushMsg('jarvis', r, { tag: 'Voice Control' });
+          speak(r);
+          return;
+        }
+        if (/^(switch to|use|change language to)\s+(tamil|tanglish|english)$/i.test(low)) {
+          const targetLang = low.includes('tanglish') ? 'tn' : low.includes('tamil') ? 'ta' : 'en';
+          state.lang = targetLang;
+          persist();
+          const lbl = document.getElementById('langToggleBtn');
+          if (lbl) lbl.textContent = targetLang.toUpperCase();
+          const r = targetLang === 'tn' ? 'Tanglish mode on panniten!' : targetLang === 'ta' ? 'தமிழ் பயன்முறை இயக்கப்பட்டது!' : 'Switched to English.';
+          pushMsg('jarvis', r, { tag: 'Voice Control' });
+          speak(r);
+          return;
+        }
+        if (/^(switch to|use)\s+(nvidia|gemini|auto)(\s+mode|\s+engine|\s+api)?$/i.test(low)) {
+          const mode = low.includes('nvidia') ? 'nvidia' : low.includes('gemini') ? 'gemini' : 'auto';
+          state.providerMode = mode;
+          try { localStorage.setItem('ace_provider_mode', mode); } catch (_) {}
+          const pmEl = document.getElementById('providerModeSelect');
+          if (pmEl) pmEl.value = mode;
+          const r = `Switched AI engine to ${mode.toUpperCase()}.`;
+          pushMsg('jarvis', r, { tag: 'Voice Control' });
+          speak(r);
+          return;
+        }
+        if (/^(open|go to|show)\s+(home|assistant|brain|search|ai hub|studio|creative studio|tasks)$/i.test(low)) {
+          const v = /brain/.test(low) ? 'brain' : /search/.test(low) ? 'search' : /(ai hub|studio)/.test(low) ? 'ai' : /tasks/.test(low) ? 'tasks' : 'home';
+          switchView(v);
+          const r = `Opened ${v === 'ai' ? 'AI Hub' : v.charAt(0).toUpperCase() + v.slice(1)}.`;
+          pushMsg('jarvis', r, { tag: 'Voice Control' });
+          speak(r);
+          return;
+        }
+        if (/^(open|show)\s+(photo generator|photo editor|video editor|video generator)$/i.test(low)) {
+          switchView('ai');
+          const tabKey = /photo generator/.test(low) ? 'img-gen' : /photo editor/.test(low) ? 'photo-edit' : /video editor/.test(low) ? 'video-edit' : 'vid-gen';
+          const btn = document.querySelector(`[data-studio-tab="${tabKey}"]`);
+          if (btn) btn.click();
+          const r = `Opened ${text.replace(/^(open|show)\s+/i, '')}.`;
+          pushMsg('jarvis', r, { tag: 'Voice Control' });
+          speak(r);
+          return;
+        }
+        const genPhotoMatch = text.match(/^(?:generate|create|make)\s+(?:a\s+)?(?:photo|image|picture)\s+(?:of\s+)?(.+)$/i);
+        if (genPhotoMatch && genPhotoMatch[1]) {
+          switchView('ai');
+          const tabBtn = document.querySelector('[data-studio-tab="img-gen"]');
+          if (tabBtn) tabBtn.click();
+          const promptEl = document.getElementById('imgGenPrompt');
+          const runBtn = document.getElementById('imgGenRunBtn');
+          if (promptEl && runBtn) {
+            promptEl.value = genPhotoMatch[1].trim();
+            runBtn.click();
+            const r = `Generating photo for: ${genPhotoMatch[1].trim()}`;
+            pushMsg('jarvis', r, { tag: 'Voice Control' });
+            speak(r);
+            return;
+          }
+        }
+        const addTaskMatch = text.match(/^(?:add|create|new)\s+task\s+(.+)$/i);
+        if (addTaskMatch && addTaskMatch[1]) {
+          state.tasks.unshift({ id: 't-' + Date.now(), text: addTaskMatch[1].trim(), done: false });
+          persist(); renderTasksAndOrders();
+          const r = `Added task: ${addTaskMatch[1].trim()}`;
+          pushMsg('jarvis', r, { tag: 'Voice Control' });
+          speak(r);
+          return;
+        }
 
         // 0. Hard-Locked Banking, UPI & Restricted App Guard
         const blockedHit = checkRestricted(low);
@@ -2355,21 +2531,45 @@
           return;
         }
 
+        // 6.9 Automatic non-repeating continuation when user types "continue"
+        if (state.pendingContinuation && /^(continue|go on|finish|resume|complete it)$/i.test(low)) {
+          await continueGeminiLive(state.pendingContinuation.msgId);
+          return;
+        }
+
         // 7. Always-Online Live Gemini Brain (speaks like a real friend — never silently drops to offline!)
         if (state.gatewayHealth.reachable && !/^search\s+/i.test(low)) {
           setMode('processing');
           const live = await askGeminiLive(text);
           setMode('standby');
           if (live) {
-            pushMsg('jarvis', live, { tag: 'Gemini Live' });
+            const rm = state.lastResponseMeta || { isComplete: true, completionStatus: 'complete', researchContext: null };
+            const msgMeta = {
+              tag: 'Gemini Live',
+              incomplete: !rm.isComplete,
+              completionStatus: rm.completionStatus,
+              researchContext: rm.researchContext
+            };
+            pushMsg('jarvis', live, msgMeta);
+            const lastMsg = state.feed[state.feed.length - 1];
+            state.pendingContinuation = (!rm.isComplete && lastMsg && rm.researchContext)
+              ? { msgId: lastMsg.id, researchContext: rm.researchContext }
+              : null;
             speak(live);
             return;
           }
+          const cat = state.lastApiErrorCategory || '';
           const offlineWarn = !navigator.onLine
             ? (state.lang === 'tn' ? 'Hey macha, internet off-la irukku! Net on pannitu kelu, naan online-la pesuren.' : 'Hey, your internet looks offline right now. Turn on internet and ask me again — I stay online for you!')
-            : (state.lang === 'tn'
-                ? `Hey, Gemini connect aagala (${state.lastApiError || 'check API key'}). Brain tab-la Test button tap panni check pannu!`
-                : `Hey, Gemini could not connect (${state.lastApiError || 'check API key'}). Open the Brain tab and tap Test to check your key.`);
+            : cat === 'high_demand_503'
+              ? `Gemini servers are temporarily busy with high demand (HTTP 503). Your API key is fine — wait a few seconds and try again. (${state.lastApiError})`
+              : cat === 'rate_limit_429'
+                ? `Gemini rate limit reached (HTTP 429). Wait a short moment and try again. (${state.lastApiError})`
+                : cat === 'timeout'
+                  ? `Request timed out waiting for literature/Gemini response. Please try again. (${state.lastApiError})`
+                  : (state.lang === 'tn'
+                      ? `Hey, Gemini connect aagala (${state.lastApiError || 'check API key'}). Brain tab-la Test button tap panni check pannu!`
+                      : `Hey, Gemini could not connect (${state.lastApiError || 'check API key'}). Open the Brain tab and tap Test to check your key.`);
           pushMsg('jarvis', offlineWarn, {});
           speak(offlineWarn);
           return;
@@ -2445,7 +2645,7 @@
             wrap.innerHTML = `
               <div class="max-w-[90%] rounded-2xl rounded-bl-sm glass px-3.5 py-2.5 space-y-1.5">
                 <div class="flex items-center justify-between gap-3">
-                  <span class="text-[10px] font-semibold tracking-wide ${m.meta.tag === 'Security Blocked' ? 'text-rose-300' : 'text-cyan-300'}">${esc(m.meta.tag === 'Security Blocked' ? '🔒 Security Blocked' : 'Actleo')}</span>
+                  <span class="text-[10px] font-semibold tracking-wide ${m.meta.tag === 'Security Blocked' ? 'text-rose-300' : 'text-cyan-300'}">${esc(m.meta.tag === 'Security Blocked' ? '🔒 Security Blocked' : 'Ace')}</span>
                   <div class="flex items-center gap-2">
                     <button type="button" data-copy-msg="${esc(m.id)}" title="Copy" class="cpy-btn text-[11px] text-slate-300 hover:text-cyan-300 cursor-pointer">📋</button>
                     <button type="button" data-dl-msg="${esc(m.id)}" title="Download" class="dl-btn text-[11px] text-slate-300 hover:text-emerald-300 cursor-pointer">⬇</button>
@@ -2454,6 +2654,7 @@
                   </div>
                 </div>
                 <p class="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap">${esc(m.text)}</p>
+                ${m.meta.incomplete ? `<div class="pt-1 flex items-center justify-between gap-2 border-t border-amber-400/30"><span class="text-[11px] text-amber-300 font-medium">⚠ Incomplete (${esc(m.meta.completionStatus || 'truncated')})</span><button type="button" data-continue-msg="${esc(m.id)}" class="cont-btn px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-semibold hover:bg-amber-400/30 cursor-pointer">Continue ▸</button></div>` : ''}
                 ${m.meta.url ? `<a href="${esc(m.meta.url)}" target="_blank" rel="noopener noreferrer" class="inline-block text-xs text-cyan-300 underline pt-0.5">${esc(m.meta.urlLabel || 'Open ↗')}</a>` : ''}
               </div>`;
           }
@@ -2708,6 +2909,12 @@
             }
             return;
           }
+          const cont = e.target.closest('.cont-btn');
+          if (cont) {
+            const cid = cont.getAttribute('data-continue-msg');
+            if (cid) continueGeminiLive(cid);
+            return;
+          }
           const b = e.target.closest('.spk-btn');
           if (!b) return;
           const m = state.feed.find(x => x.id === b.dataset.speak);
@@ -2907,6 +3114,16 @@
           try { if (tok) localStorage.setItem('actleo_gw_token', tok); else localStorage.removeItem('actleo_gw_token'); } catch (_) {}
           toast(tok ? 'Access token saved permanently on this device' : 'Saved token cleared');
         });
+        const pmSel = document.getElementById('providerModeSelect');
+        state.providerMode = localStorage.getItem('ace_provider_mode') || 'auto';
+        if (pmSel) {
+          pmSel.value = state.providerMode;
+          pmSel.addEventListener('change', () => {
+            state.providerMode = pmSel.value || 'auto';
+            try { localStorage.setItem('ace_provider_mode', state.providerMode); } catch (_) {}
+            toast(`AI Engine: ${state.providerMode.toUpperCase()}`);
+          });
+        }
         document.getElementById('checkHealthBtn').addEventListener('click', async () => {
           const diag = document.getElementById('apiDiagText');
           if (diag) { diag.classList.remove('hidden'); diag.className = 'text-[11px] text-cyan-300'; diag.textContent = 'Checking /api/health...'; }
@@ -2914,7 +3131,7 @@
           if (diag) {
             diag.className = gh.reachable ? 'text-[11px] text-emerald-300' : 'text-[11px] text-rose-300';
             diag.textContent = gh.reachable
-              ? `Gateway reachable (Gemini-only). Gemini secret: ${gh.geminiConfigured ? 'yes' : 'no'}. Auth token required: ${gh.tokenRequired ? 'yes' : 'no'}. Daily usage: ${gh.dailyUsed}/${gh.dailyCap}. (Tap Test Live to validate.)`
+              ? `Gateway reachable (Gemini + NVIDIA). Gemini: ${gh.geminiConfigured ? 'yes' : 'no'} | NVIDIA: ${gh.nvidiaConfigured ? 'yes' : 'no'} | Engine: ${state.providerMode || 'auto'} | Usage: ${gh.dailyUsed}/${gh.dailyCap}.`
               : 'Gateway /api/health not reachable. Deploy with Cloudflare Worker (wrangler deploy).';
           }
         });
@@ -3029,7 +3246,7 @@
           if (state.poss.length) speak(state.poss.map((p, i) => `Option ${i + 1}: ${p.title}, ${p.pct} percent.`).join(' '));
         });
 
-        // Actleo Creative Studio (Photo Gen, Photo Editor, Video Editor, Motion Video Gen)
+        // Ace Creative Studio (Photo Gen, Photo Editor, Video Editor, Motion Video Gen)
         function switchStudioTab(tabKey) {
           document.querySelectorAll('.studio-pane').forEach(p => p.classList.add('hidden'));
           const activePane = document.getElementById('studioPane-' + tabKey);
