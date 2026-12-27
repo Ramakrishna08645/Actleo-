@@ -334,8 +334,144 @@
         </div>
       </section>
 
-      <!-- VIEW 4: AI PLATFORMS HUB -->
+      <!-- VIEW 4: CREATIVE STUDIO & AI HUB -->
       <section id="view-ai" class="app-view hidden flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-clean">
+        <!-- ACTLEO CREATIVE STUDIO ($0 Free Tier: Photo Gen, Photo Editor, Video Editor, Video Gen) -->
+        <div class="glass rounded-2xl p-4 space-y-3 border border-cyan-400/30">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Actleo Creative Studio ($0)</h2>
+              <p class="text-[11px] text-slate-400">Free AI Photo Gen (Workers AI), Photo Editor, Video Editor &amp; Motion Video Gen.</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-semibold">4 Tools</span>
+          </div>
+
+          <!-- Studio Sub-Tabs -->
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-studio-tab="genImg" class="studio-tab-btn px-2 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-[11px] cursor-pointer">Photo Gen</button>
+            <button type="button" data-studio-tab="editImg" class="studio-tab-btn px-2 py-1.5 rounded-xl bg-slate-900 border border-sky-400/20 text-slate-300 font-medium text-[11px] cursor-pointer">Photo Edit</button>
+            <button type="button" data-studio-tab="editVid" class="studio-tab-btn px-2 py-1.5 rounded-xl bg-slate-900 border border-sky-400/20 text-slate-300 font-medium text-[11px] cursor-pointer">Video Edit</button>
+            <button type="button" data-studio-tab="genVid" class="studio-tab-btn px-2 py-1.5 rounded-xl bg-slate-900 border border-sky-400/20 text-slate-300 font-medium text-[11px] cursor-pointer">Video Gen</button>
+          </div>
+
+          <!-- TAB 1: AI PHOTO GENERATOR (Cloudflare Workers AI Free Tier) -->
+          <div id="studioPane-genImg" class="studio-pane space-y-2.5">
+            <textarea id="imgGenPrompt" rows="2" placeholder="Describe the photo to generate (e.g., futuristic glowing DNA helix in a modern biotech lab, cinematic lighting)..." class="w-full rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"></textarea>
+            <div class="flex gap-2">
+              <button id="imgGenRunBtn" type="button" class="flex-1 px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs hover:bg-cyan-300 cursor-pointer">Generate Photo (Free)</button>
+            </div>
+            <div id="imgGenStatus" class="text-[11px] text-slate-400"></div>
+            <div id="imgGenResultWrap" class="hidden space-y-2">
+              <img id="imgGenPreview" alt="Generated AI Photo" class="w-full rounded-xl border border-cyan-400/30 bg-slate-950" />
+              <div class="flex flex-wrap gap-2">
+                <button id="imgGenDownloadBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer">Download</button>
+                <button id="imgGenToEditorBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-sky-400/30 text-cyan-200 text-xs font-medium cursor-pointer">Open in Photo Editor</button>
+                <button id="imgGenToVidBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-violet-400/30 text-violet-200 text-xs font-medium cursor-pointer">Animate to Video</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: PHOTO EDITOR (HTML5 Canvas) -->
+          <div id="studioPane-editImg" class="studio-pane hidden space-y-2.5">
+            <input id="photoEditFile" type="file" accept="image/*" class="hidden" />
+            <div class="flex flex-wrap gap-2">
+              <button id="photoEditUploadBtn" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs cursor-pointer">Choose Photo</button>
+              <button id="photoRotateBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs cursor-pointer">Rotate 90°</button>
+              <button id="photoFlipBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs cursor-pointer">Flip</button>
+              <button id="photoResetBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs cursor-pointer">Reset</button>
+            </div>
+            <canvas id="photoEditCanvas" class="w-full max-h-64 object-contain rounded-xl bg-slate-950 border border-sky-400/20"></canvas>
+            <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+              <label class="space-y-1">Brightness <input id="peBright" type="range" min="40" max="180" value="100" class="w-full accent-cyan-400" /></label>
+              <label class="space-y-1">Contrast <input id="peContrast" type="range" min="40" max="180" value="100" class="w-full accent-cyan-400" /></label>
+              <label class="space-y-1">Saturation <input id="peSat" type="range" min="0" max="200" value="100" class="w-full accent-cyan-400" /></label>
+              <label class="space-y-1">Blur <input id="peBlur" type="range" min="0" max="8" value="0" class="w-full accent-cyan-400" /></label>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-pe-preset="none" class="pe-preset-btn px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-slate-200 cursor-pointer">Normal</button>
+              <button type="button" data-pe-preset="bw" class="pe-preset-btn px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-slate-200 cursor-pointer">B&amp;W</button>
+              <button type="button" data-pe-preset="vintage" class="pe-preset-btn px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-slate-200 cursor-pointer">Vintage</button>
+              <button type="button" data-pe-preset="vivid" class="pe-preset-btn px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] text-slate-200 cursor-pointer">Vivid</button>
+            </div>
+            <input id="peOverlayText" type="text" placeholder="Optional caption / text overlay on photo..." class="w-full rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <div class="flex flex-wrap gap-2">
+              <button id="photoDownloadBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer">Download PNG</button>
+              <button id="photoAskVisionBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-cyan-400/30 text-cyan-200 text-xs font-medium cursor-pointer">Ask Actleo Vision</button>
+            </div>
+          </div>
+
+          <!-- TAB 3: VIDEO EDITOR (Trim, Speed, Filter, Mute, Snapshot, Export WebM) -->
+          <div id="studioPane-editVid" class="studio-pane hidden space-y-2.5">
+            <input id="videoEditFile" type="file" accept="video/*" class="hidden" />
+            <div class="flex flex-wrap gap-2 items-center">
+              <button id="videoEditUploadBtn" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs cursor-pointer">Choose Video</button>
+              <span id="videoEditInfo" class="text-[11px] text-slate-400">No video loaded</span>
+            </div>
+            <video id="videoEditPlayer" controls playsinline class="w-full max-h-56 rounded-xl bg-slate-950 border border-sky-400/20"></video>
+            <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+              <label class="space-y-1">Start (sec) <input id="veStart" type="number" min="0" step="0.5" value="0" class="w-full rounded-lg bg-slate-950 border border-sky-400/20 px-2 py-1 text-xs text-white" /></label>
+              <label class="space-y-1">End (sec) <input id="veEnd" type="number" min="0" step="0.5" value="10" class="w-full rounded-lg bg-slate-950 border border-sky-400/20 px-2 py-1 text-xs text-white" /></label>
+              <label class="space-y-1">Speed
+                <select id="veSpeed" class="w-full rounded-lg bg-slate-950 border border-sky-400/20 px-2 py-1 text-xs text-white">
+                  <option value="0.5">0.5x Slow</option>
+                  <option value="1" selected>1x Normal</option>
+                  <option value="1.5">1.5x Fast</option>
+                  <option value="2">2x Speed</option>
+                </select>
+              </label>
+              <label class="space-y-1">Filter
+                <select id="veFilter" class="w-full rounded-lg bg-slate-950 border border-sky-400/20 px-2 py-1 text-xs text-white">
+                  <option value="none">Normal</option>
+                  <option value="grayscale(100%)">Black &amp; White</option>
+                  <option value="sepia(80%) contrast(105%)">Warm Vintage</option>
+                  <option value="saturate(165%) contrast(115%)">Vivid</option>
+                  <option value="contrast(140%) brightness(105%)">High Contrast</option>
+                </select>
+              </label>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-300">
+              <input id="veMute" type="checkbox" class="accent-cyan-400" /> Mute audio in preview
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <button id="veSnapshotBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-sky-400/30 text-cyan-200 text-xs font-medium cursor-pointer">Capture Frame PNG</button>
+              <button id="veExportBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer">Export Edited Clip (WebM)</button>
+            </div>
+            <div id="veStatus" class="text-[11px] text-slate-400"></div>
+          </div>
+
+          <!-- TAB 4: PHOTO-TO-VIDEO MOTION GENERATOR ($0 In-Browser Engine) -->
+          <div id="studioPane-genVid" class="studio-pane hidden space-y-2.5">
+            <input id="vidGenPhotosInput" type="file" accept="image/*" multiple class="hidden" />
+            <div class="flex flex-wrap gap-2 items-center">
+              <button id="vidGenPickPhotosBtn" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs cursor-pointer">+ Add Photos (1–5)</button>
+              <button id="vidGenClearBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs cursor-pointer">Clear</button>
+              <span id="vidGenCount" class="text-[11px] text-slate-400">0 photo(s) queued</span>
+            </div>
+            <input id="vidGenCaption" type="text" placeholder="Optional video title / caption overlay..." class="w-full rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+              <label class="space-y-1">Motion Style
+                <select id="vidGenMotion" class="w-full rounded-lg bg-slate-950 border border-sky-400/20 px-2 py-1 text-xs text-white">
+                  <option value="zoomIn">Cinematic Zoom In</option>
+                  <option value="zoomOut">Zoom Out</option>
+                  <option value="panRight">Smooth Pan</option>
+                </select>
+              </label>
+              <label class="space-y-1">Seconds per Photo
+                <select id="vidGenSec" class="w-full rounded-lg bg-slate-950 border border-sky-400/20 px-2 py-1 text-xs text-white">
+                  <option value="2.5">2.5s</option>
+                  <option value="4" selected>4s</option>
+                  <option value="6">6s</option>
+                </select>
+              </label>
+            </div>
+            <button id="vidGenRenderBtn" type="button" class="w-full px-3 py-2 rounded-xl bg-violet-400 text-slate-950 font-semibold text-xs hover:bg-violet-300 cursor-pointer">Generate Motion Video (Free WebM)</button>
+            <div id="vidGenStatus" class="text-[11px] text-slate-400"></div>
+            <div id="vidGenOutWrap" class="hidden space-y-2">
+              <video id="vidGenPreview" controls playsinline class="w-full max-h-56 rounded-xl bg-slate-950 border border-violet-400/30"></video>
+              <a id="vidGenDownloadLink" download="actleo-generated-video.webm" class="inline-block px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs">Download Video (.webm)</a>
+            </div>
+          </div>
+        </div>
         <div class="glass rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between">
             <div>
@@ -2891,6 +3027,336 @@
         }));
         document.getElementById('speakPossBtn').addEventListener('click', () => {
           if (state.poss.length) speak(state.poss.map((p, i) => `Option ${i + 1}: ${p.title}, ${p.pct} percent.`).join(' '));
+        });
+
+        // Actleo Creative Studio (Photo Gen, Photo Editor, Video Editor, Motion Video Gen)
+        function switchStudioTab(tabKey) {
+          document.querySelectorAll('.studio-pane').forEach(p => p.classList.add('hidden'));
+          const activePane = document.getElementById('studioPane-' + tabKey);
+          if (activePane) activePane.classList.remove('hidden');
+          document.querySelectorAll('.studio-tab-btn').forEach(b => {
+            const on = b.dataset.studioTab === tabKey;
+            b.className = on
+              ? 'studio-tab-btn px-2 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-[11px] cursor-pointer'
+              : 'studio-tab-btn px-2 py-1.5 rounded-xl bg-slate-900 border border-sky-400/20 text-slate-300 font-medium text-[11px] cursor-pointer';
+          });
+        }
+        document.querySelectorAll('.studio-tab-btn').forEach(b => {
+          b.addEventListener('click', () => switchStudioTab(b.dataset.studioTab));
+        });
+
+        // --- 1. AI PHOTO GENERATOR (Cloudflare Workers AI $0 Free Tier) ---
+        let lastGenImgDataUrl = '';
+        document.getElementById('imgGenRunBtn').addEventListener('click', async () => {
+          const prompt = (document.getElementById('imgGenPrompt')?.value || '').trim();
+          const st = document.getElementById('imgGenStatus');
+          const wrap = document.getElementById('imgGenResultWrap');
+          const prev = document.getElementById('imgGenPreview');
+          if (!prompt) { toast('Describe the image first'); return; }
+          st.textContent = 'Generating image via Cloudflare Workers AI...';
+          wrap.classList.add('hidden');
+          try {
+            const headers = { 'Content-Type': 'application/json' };
+            if (state.gatewayToken) headers['Authorization'] = `Bearer ${state.gatewayToken}`;
+            const r = await fetch('/api/media/generate-image', { method: 'POST', headers, body: JSON.stringify({ prompt, steps: 4 }) });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.ok || !d.base64) {
+              st.textContent = `✗ ${d.error || 'Image generation failed (HTTP ' + r.status + ')'}`;
+              logExecution('Creative Studio: Photo Gen', 'failed', d.error || String(r.status));
+              return;
+            }
+            lastGenImgDataUrl = `data:${d.mime || 'image/jpeg'};base64,${d.base64}`;
+            prev.src = lastGenImgDataUrl;
+            wrap.classList.remove('hidden');
+            st.textContent = `✓ Generated with ${d.model} ($0 Workers AI)`;
+            logExecution('Creative Studio: Photo Gen', 'completed', prompt.slice(0, 50));
+          } catch (err) {
+            st.textContent = `✗ ${err?.message || 'Network error'}`;
+          }
+        });
+        document.getElementById('imgGenDownloadBtn').addEventListener('click', () => {
+          if (!lastGenImgDataUrl) return;
+          const a = document.createElement('a');
+          a.href = lastGenImgDataUrl;
+          a.download = `actleo-ai-photo-${Date.now()}.png`;
+          a.click();
+        });
+
+        // --- 2. PHOTO EDITOR (HTML5 Canvas) ---
+        const peCanvas = document.getElementById('photoEditCanvas');
+        const peCtx = peCanvas.getContext('2d');
+        const peState = { img: null, rot: 0, flip: 1, preset: 'none' };
+
+        function renderPhotoEditor() {
+          if (!peState.img) return;
+          const img = peState.img;
+          const swapped = (Math.abs(peState.rot) % 180) === 90;
+          const maxW = 1080;
+          const baseW = swapped ? img.height : img.width;
+          const baseH = swapped ? img.width : img.height;
+          const scale = Math.min(1, maxW / Math.max(baseW, baseH));
+          peCanvas.width = Math.round(baseW * scale);
+          peCanvas.height = Math.round(baseH * scale);
+
+          const br = document.getElementById('peBright').value;
+          const ct = document.getElementById('peContrast').value;
+          const sat = document.getElementById('peSat').value;
+          const bl = document.getElementById('peBlur').value;
+          let extra = '';
+          if (peState.preset === 'bw') extra = ' grayscale(100%)';
+          else if (peState.preset === 'vintage') extra = ' sepia(75%)';
+          else if (peState.preset === 'vivid') extra = ' saturate(150%) contrast(115%)';
+
+          peCtx.save();
+          peCtx.clearRect(0, 0, peCanvas.width, peCanvas.height);
+          peCtx.filter = `brightness(${br}%) contrast(${ct}%) saturate(${sat}%) blur(${bl}px)${extra}`;
+          peCtx.translate(peCanvas.width / 2, peCanvas.height / 2);
+          peCtx.rotate((peState.rot * Math.PI) / 180);
+          peCtx.scale(peState.flip, 1);
+          const drawW = Math.round(img.width * scale);
+          const drawH = Math.round(img.height * scale);
+          peCtx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+          peCtx.restore();
+
+          const overlay = (document.getElementById('peOverlayText')?.value || '').trim();
+          if (overlay) {
+            const fontSize = Math.max(20, Math.round(peCanvas.width * 0.055));
+            peCtx.font = `700 ${fontSize}px system-ui, sans-serif`;
+            peCtx.textAlign = 'center';
+            peCtx.lineWidth = Math.max(3, Math.round(fontSize * 0.12));
+            peCtx.strokeStyle = 'rgba(0,0,0,0.75)';
+            peCtx.fillStyle = '#ffffff';
+            peCtx.strokeText(overlay, peCanvas.width / 2, peCanvas.height - fontSize * 0.8);
+            peCtx.fillText(overlay, peCanvas.width / 2, peCanvas.height - fontSize * 0.8);
+          }
+        }
+
+        function loadPhotoIntoEditor(srcUrl) {
+          const im = new Image();
+          im.onload = () => {
+            peState.img = im; peState.rot = 0; peState.flip = 1; peState.preset = 'none';
+            renderPhotoEditor();
+          };
+          im.src = srcUrl;
+        }
+
+        const peFile = document.getElementById('photoEditFile');
+        document.getElementById('photoEditUploadBtn').addEventListener('click', () => peFile.click());
+        peFile.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0]; if (!f) return;
+          const r = new FileReader();
+          r.onload = () => loadPhotoIntoEditor(r.result);
+          r.readAsDataURL(f);
+          peFile.value = '';
+        });
+        ['peBright', 'peContrast', 'peSat', 'peBlur', 'peOverlayText'].forEach(id => {
+          document.getElementById(id).addEventListener('input', renderPhotoEditor);
+        });
+        document.querySelectorAll('.pe-preset-btn').forEach(b => {
+          b.addEventListener('click', () => { peState.preset = b.dataset.pePreset; renderPhotoEditor(); });
+        });
+        document.getElementById('photoRotateBtn').addEventListener('click', () => { peState.rot = (peState.rot + 90) % 360; renderPhotoEditor(); });
+        document.getElementById('photoFlipBtn').addEventListener('click', () => { peState.flip *= -1; renderPhotoEditor(); });
+        document.getElementById('photoResetBtn').addEventListener('click', () => {
+          document.getElementById('peBright').value = 100;
+          document.getElementById('peContrast').value = 100;
+          document.getElementById('peSat').value = 100;
+          document.getElementById('peBlur').value = 0;
+          document.getElementById('peOverlayText').value = '';
+          peState.rot = 0; peState.flip = 1; peState.preset = 'none';
+          renderPhotoEditor();
+        });
+        document.getElementById('photoDownloadBtn').addEventListener('click', () => {
+          if (!peState.img) { toast('Load a photo first'); return; }
+          const a = document.createElement('a');
+          a.href = peCanvas.toDataURL('image/png');
+          a.download = `actleo-edited-photo-${Date.now()}.png`;
+          a.click();
+          logExecution('Creative Studio: Photo Download', 'completed');
+        });
+        document.getElementById('photoAskVisionBtn').addEventListener('click', () => {
+          if (!peState.img) { toast('Load a photo first'); return; }
+          const dataUrl = peCanvas.toDataURL('image/jpeg', 0.84);
+          state.pendingImage = { mime: 'image/jpeg', base64: dataUrl.split(',')[1], dataUrl };
+          const thumb = document.getElementById('imgPreviewThumb');
+          const bar = document.getElementById('imgPreviewBar');
+          if (thumb) thumb.src = dataUrl;
+          if (bar) { bar.classList.remove('hidden'); bar.classList.add('flex'); }
+          switchView('home');
+          handleOrder('Review this edited photo and suggest concrete lighting, framing, or color improvements.', 'Photo Studio');
+        });
+        document.getElementById('imgGenToEditorBtn').addEventListener('click', () => {
+          if (!lastGenImgDataUrl) return;
+          loadPhotoIntoEditor(lastGenImgDataUrl);
+          switchStudioTab('editImg');
+        });
+
+        // --- 3. VIDEO EDITOR (Trim, Speed, Filter, Mute, Snapshot, WebM Export) ---
+        const veFile = document.getElementById('videoEditFile');
+        const veVideo = document.getElementById('videoEditPlayer');
+        document.getElementById('videoEditUploadBtn').addEventListener('click', () => veFile.click());
+        veFile.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0]; if (!f) return;
+          const url = URL.createObjectURL(f);
+          veVideo.src = url;
+          veVideo.onloadedmetadata = () => {
+            document.getElementById('veStart').value = 0;
+            document.getElementById('veEnd').value = Math.max(1, Math.round(veVideo.duration * 10) / 10);
+            document.getElementById('videoEditInfo').textContent = `${f.name} (${veVideo.duration.toFixed(1)}s)`;
+          };
+          veFile.value = '';
+        });
+        document.getElementById('veSpeed').addEventListener('change', (e) => { veVideo.playbackRate = Number(e.target.value) || 1; });
+        document.getElementById('veFilter').addEventListener('change', (e) => { veVideo.style.filter = e.target.value || 'none'; });
+        document.getElementById('veMute').addEventListener('change', (e) => { veVideo.muted = Boolean(e.target.checked); });
+        document.getElementById('veSnapshotBtn').addEventListener('click', () => {
+          if (!veVideo.videoWidth) { toast('Load a video first'); return; }
+          const c = document.createElement('canvas');
+          c.width = veVideo.videoWidth; c.height = veVideo.videoHeight;
+          const ctx = c.getContext('2d');
+          ctx.filter = document.getElementById('veFilter').value || 'none';
+          ctx.drawImage(veVideo, 0, 0, c.width, c.height);
+          const a = document.createElement('a');
+          a.href = c.toDataURL('image/png');
+          a.download = `actleo-video-frame-${Date.now()}.png`;
+          a.click();
+          toast('Frame captured');
+        });
+        document.getElementById('veExportBtn').addEventListener('click', async () => {
+          const st = document.getElementById('veStatus');
+          if (!veVideo.videoWidth) { toast('Load a video first'); return; }
+          if (typeof MediaRecorder === 'undefined') { st.textContent = 'MediaRecorder not supported in this browser.'; return; }
+          const start = Math.max(0, Number(document.getElementById('veStart').value) || 0);
+          const end = Math.min(veVideo.duration || 10, Math.max(start + 0.5, Number(document.getElementById('veEnd').value) || veVideo.duration));
+          const speed = Number(document.getElementById('veSpeed').value) || 1;
+          const filt = document.getElementById('veFilter').value || 'none';
+
+          const c = document.createElement('canvas');
+          const scale = Math.min(1, 720 / Math.max(veVideo.videoWidth, veVideo.videoHeight));
+          c.width = Math.round(veVideo.videoWidth * scale);
+          c.height = Math.round(veVideo.videoHeight * scale);
+          const ctx = c.getContext('2d');
+
+          const stream = c.captureStream(24);
+          const chunks = [];
+          const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm' });
+          rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+          rec.onstop = () => {
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `actleo-edited-video-${Date.now()}.webm`; a.click();
+            st.textContent = `✓ Exported edited clip (${(blob.size / 1024).toFixed(0)} KB).`;
+            logExecution('Creative Studio: Video Export', 'completed', `${(end - start).toFixed(1)}s`);
+          };
+
+          st.textContent = `Rendering ${(end - start).toFixed(1)}s edited clip...`;
+          veVideo.currentTime = start;
+          veVideo.playbackRate = speed;
+          veVideo.muted = true;
+          await veVideo.play();
+          rec.start();
+          const drawLoop = () => {
+            if (veVideo.paused || veVideo.ended || veVideo.currentTime >= end) {
+              veVideo.pause();
+              if (rec.state === 'recording') rec.stop();
+              return;
+            }
+            ctx.filter = filt;
+            ctx.drawImage(veVideo, 0, 0, c.width, c.height);
+            requestAnimationFrame(drawLoop);
+          };
+          drawLoop();
+        });
+
+        // --- 4. PHOTO-TO-VIDEO MOTION GENERATOR ($0 In-Browser Canvas + MediaRecorder) ---
+        const vidGenPhotos = [];
+        const vgInput = document.getElementById('vidGenPhotosInput');
+        const updateVgCount = () => { document.getElementById('vidGenCount').textContent = `${vidGenPhotos.length} photo(s) queued`; };
+        document.getElementById('vidGenPickPhotosBtn').addEventListener('click', () => vgInput.click());
+        document.getElementById('vidGenClearBtn').addEventListener('click', () => { vidGenPhotos.length = 0; updateVgCount(); });
+        vgInput.addEventListener('change', (e) => {
+          const files = Array.from(e.target.files || []).slice(0, 5 - vidGenPhotos.length);
+          files.forEach(f => {
+            const r = new FileReader();
+            r.onload = () => {
+              const im = new Image();
+              im.onload = () => { vidGenPhotos.push(im); updateVgCount(); };
+              im.src = r.result;
+            };
+            r.readAsDataURL(f);
+          });
+          vgInput.value = '';
+        });
+        document.getElementById('imgGenToVidBtn').addEventListener('click', () => {
+          if (!lastGenImgDataUrl) return;
+          const im = new Image();
+          im.onload = () => { vidGenPhotos.push(im); updateVgCount(); switchStudioTab('genVid'); toast('Added AI photo to Video Gen'); };
+          im.src = lastGenImgDataUrl;
+        });
+
+        document.getElementById('vidGenRenderBtn').addEventListener('click', async () => {
+          const st = document.getElementById('vidGenStatus');
+          if (!vidGenPhotos.length) { toast('Add at least 1 photo first'); return; }
+          if (typeof MediaRecorder === 'undefined') { st.textContent = 'MediaRecorder not supported in this browser.'; return; }
+
+          const motion = document.getElementById('vidGenMotion').value || 'zoomIn';
+          const secPerImg = Number(document.getElementById('vidGenSec').value) || 4;
+          const caption = (document.getElementById('vidGenCaption').value || '').trim();
+          const c = document.createElement('canvas');
+          c.width = 720; c.height = 720;
+          const ctx = c.getContext('2d');
+          const stream = c.captureStream(24);
+          const chunks = [];
+          const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm' });
+          rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+          rec.onstop = () => {
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            document.getElementById('vidGenPreview').src = url;
+            document.getElementById('vidGenDownloadLink').href = url;
+            document.getElementById('vidGenOutWrap').classList.remove('hidden');
+            st.textContent = `✓ Video generated (${(blob.size / 1024).toFixed(0)} KB WebM).`;
+            logExecution('Creative Studio: Motion Video Gen', 'completed', `${vidGenPhotos.length} photos`);
+          };
+
+          const totalMs = vidGenPhotos.length * secPerImg * 1000;
+          st.textContent = `Rendering ${(totalMs / 1000).toFixed(1)}s motion video...`;
+          rec.start();
+          const startTs = performance.now();
+          const renderFrame = (now) => {
+            const elapsed = now - startTs;
+            if (elapsed >= totalMs) {
+              if (rec.state === 'recording') rec.stop();
+              return;
+            }
+            const idx = Math.min(vidGenPhotos.length - 1, Math.floor(elapsed / (secPerImg * 1000)));
+            const progress = (elapsed % (secPerImg * 1000)) / (secPerImg * 1000);
+            const img = vidGenPhotos[idx];
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(0, 0, c.width, c.height);
+
+            const coverScale = Math.max(c.width / img.width, c.height / img.height);
+            let zoom = 1.0, dx = 0;
+            if (motion === 'zoomIn') zoom = 1.0 + progress * 0.16;
+            else if (motion === 'zoomOut') zoom = 1.16 - progress * 0.16;
+            else if (motion === 'panRight') { zoom = 1.14; dx = (progress - 0.5) * 60; }
+
+            const dw = img.width * coverScale * zoom;
+            const dh = img.height * coverScale * zoom;
+            ctx.drawImage(img, (c.width - dw) / 2 + dx, (c.height - dh) / 2, dw, dh);
+
+            if (caption) {
+              ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
+              ctx.fillRect(0, c.height - 86, c.width, 86);
+              ctx.font = '700 30px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(caption.slice(0, 48), c.width / 2, c.height - 34);
+            }
+            requestAnimationFrame(renderFrame);
+          };
+          requestAnimationFrame(renderFrame);
         });
 
         // AI Hub tab
