@@ -1,0 +1,2905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#050b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Actleo" />
+  <title>Actleo AI Assistant</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #050b14;
+      --surface: rgba(13, 23, 38, 0.78);
+      --surface-solid: #0d1726;
+      --border: rgba(56, 189, 248, 0.16);
+      --accent: #38bdf8;
+      --cyan: #22d3ee;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg);
+      color: #f0f9ff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.11) 0%, transparent 52%),
+        radial-gradient(circle at 85% 90%, rgba(168, 85, 247, 0.08) 0%, transparent 45%);
+      overflow: hidden;
+    }
+
+    .glass {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .nav-item {
+      color: #64748b;
+      transition: color 0.18s ease, transform 0.18s ease;
+    }
+    .nav-item.active {
+      color: #22d3ee;
+    }
+    .nav-item.active .nav-pill {
+      background: rgba(34, 211, 238, 0.14);
+    }
+
+    .orb-glow {
+      box-shadow: 0 0 32px rgba(34, 211, 238, 0.28), inset 0 0 20px rgba(34, 211, 238, 0.18);
+    }
+    .orb-glow.speaking {
+      box-shadow: 0 0 42px rgba(56, 189, 248, 0.55), inset 0 0 24px rgba(56, 189, 248, 0.3);
+    }
+    .orb-glow.listening {
+      box-shadow: 0 0 42px rgba(16, 185, 129, 0.55), inset 0 0 24px rgba(16, 185, 129, 0.3);
+    }
+
+    .scroll-clean::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scroll-clean::-webkit-scrollbar-track { background: transparent; }
+    .scroll-clean::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.22); border-radius: 9999px; }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="h-full max-w-4xl mx-auto flex flex-col">
+
+    <!-- MINIMAL TOP APP BAR -->
+    <header class="shrink-0 px-4 py-3 flex items-center justify-between border-b border-sky-400/10 bg-slate-950/60 backdrop-blur-md">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-cyan-500/15 border border-cyan-400/50 flex items-center justify-center">
+          <div id="headerDot" class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_12px_#22d3ee]"></div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold tracking-wider text-white">Actleo</span>
+            <span id="brainChip" class="hidden"></span>
+          </div>
+          <p id="headerSubtitle" class="text-[11px] text-slate-400 leading-none mt-0.5">Online</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="installAppBtn" type="button" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-full bg-cyan-400 text-slate-950 text-xs font-semibold hover:bg-cyan-300 transition cursor-pointer">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span>Install</span>
+        </button>
+
+        <button id="langToggleBtn" type="button" class="px-2.5 py-1.5 rounded-full glass text-xs font-medium text-sky-200 hover:border-cyan-400/40 transition cursor-pointer" title="Switch English / Tamil">
+          <span id="langToggleLabel">EN</span>
+        </button>
+
+        <button id="voiceToggleBtn" type="button" class="p-2 rounded-full glass text-cyan-300 hover:border-cyan-400/40 transition cursor-pointer" title="Toggle Voice Output">
+          <i data-lucide="volume-2" class="w-4 h-4" id="voiceIcon"></i>
+        </button>
+
+        <button id="openSettingsBtn" type="button" class="p-2 rounded-full glass text-slate-300 hover:text-cyan-300 hover:border-cyan-400/40 transition cursor-pointer" title="Settings & Phone Install">
+          <i data-lucide="settings-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN SCROLLABLE APP VIEWS -->
+    <main class="flex-1 overflow-hidden relative flex flex-col">
+      <!-- FLOATING FOCUS TIMER PILL (Hidden until active) -->
+      <div id="timerBanner" class="hidden shrink-0 mx-4 mt-2 px-3.5 py-2 rounded-2xl glass border border-cyan-400/35 flex items-center justify-between gap-2 z-20">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span id="timerLabel" class="text-xs font-semibold text-white">Focus Timer</span>
+          <span id="timerClock" class="text-sm font-bold text-cyan-300 tabular-nums">25:00</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="timerPauseBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px] font-medium cursor-pointer">Pause</button>
+          <button id="timerStopBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[11px] font-medium cursor-pointer">Stop</button>
+        </div>
+      </div>
+
+      <!-- VIEW 1: ASSISTANT (HOME — GROK-STYLE PURE 3D STAGE + ON-DEMAND CHAT) -->
+      <section id="view-home" class="app-view flex-1 flex flex-col overflow-hidden relative">
+        <!-- Centered 3D Companion Stage (expands full-height when chat is hidden, compacts smoothly when chatting) -->
+        <div id="stageWrapper" class="flex-1 flex flex-col items-center justify-center px-4 transition-all duration-300">
+          <div id="arcOrbBtn" role="button" tabindex="0" class="relative w-64 h-64 flex items-center justify-center cursor-pointer select-none transition-all duration-300" title="Tap or drag Actleo to interact">
+            <canvas id="arcOrbCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <div class="flex flex-col items-center text-center mt-1">
+            <div id="orbStatusTitle" class="text-sm font-semibold text-cyan-200 tracking-wide">Actleo</div>
+            <div id="orbStatusSub" class="text-xs text-slate-400 mt-0.5">Tap Talk or type below</div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-center gap-2">
+            <button id="petTalkBtn" type="button" class="px-5 py-2.5 rounded-full text-xs font-semibold bg-gradient-to-r from-cyan-400 to-indigo-400 text-slate-950 hover:opacity-95 shadow-[0_0_24px_rgba(34,211,238,0.35)] cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="mic" class="w-4 h-4"></i>
+              <span>Talk to Actleo</span>
+            </button>
+            <button id="handsFreeBtn" type="button" class="px-3.5 py-2.5 rounded-full glass text-xs font-medium text-sky-200 hover:border-cyan-400/50 transition cursor-pointer" title="Auto-listen after Actleo speaks">
+              Hands-Free: Off
+            </button>
+            <button id="stopSpeechBtn" type="button" class="hidden px-3.5 py-2.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-medium cursor-pointer">
+              Stop Voice
+            </button>
+            <button id="toggleChatBtn" type="button" class="hidden px-3.5 py-2.5 rounded-full glass text-xs text-sky-200 hover:border-cyan-400/50 cursor-pointer">
+              Hide Chat
+            </button>
+          </div>
+        </div>
+
+        <!-- Grok-Style Chat Drawer (hidden initially; slides in automatically once you speak or send a message!) -->
+        <div id="chatDrawer" class="hidden flex-1 min-h-0 flex-col border-t border-sky-400/15 bg-slate-950/55 backdrop-blur-md">
+          <div id="chatFeed" class="flex-1 overflow-y-auto px-4 py-3 space-y-3 scroll-clean"></div>
+        </div>
+
+        <!-- Clean Pill Input Bar with Photo Vision -->
+        <form id="chatForm" class="shrink-0 px-4 pb-3 pt-2 bg-slate-950/40 space-y-2">
+          <div id="imgPreviewBar" class="hidden items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-900/95 border border-cyan-400/30">
+            <div class="flex items-center gap-2 min-w-0">
+              <img id="imgPreviewThumb" alt="Attached" class="w-9 h-9 rounded-lg object-cover border border-sky-400/30 shrink-0" />
+              <span class="text-xs text-cyan-200 truncate">Photo ready — ask Actleo about it</span>
+            </div>
+            <button id="clearImgBtn" type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer">×</button>
+          </div>
+          <input id="cameraInput" type="file" accept="image/*" class="hidden" />
+          <div class="flex items-center gap-1.5 rounded-2xl bg-slate-900/95 border border-sky-400/25 px-2.5 py-1.5 focus-within:border-cyan-400/70 transition">
+            <button id="cameraBtn" type="button" class="p-2 rounded-xl text-cyan-300 hover:bg-cyan-500/15 transition cursor-pointer" title="Snap or upload photo for Actleo Vision">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+            </button>
+            <input id="chatInput" type="text" autocomplete="off" placeholder="Ask Actleo anything..." class="flex-1 min-w-0 bg-transparent py-2 text-sm text-white placeholder-slate-400 focus:outline-none" />
+            <button id="micInputBtn" type="button" class="p-2 rounded-xl text-cyan-300 hover:bg-cyan-500/15 transition cursor-pointer" title="Voice Input">
+              <i data-lucide="mic" class="w-4 h-4"></i>
+            </button>
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs hover:bg-cyan-300 transition cursor-pointer flex items-center gap-1">
+              <span>Send</span>
+              <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </form>
+      </section>
+
+            <!-- VIEW 2: NEURAL BRAIN & TRAINING -->
+      <section id="view-brain" class="app-view hidden flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-clean">
+        <!-- Secure Server-Side AI Gateway Card (Phase 1) -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Secure AI Backend Gateway</h2>
+              <p class="text-xs text-slate-400">API keys live only in Cloudflare Worker secrets — never in browser storage.</p>
+            </div>
+            <span id="llmStatusPill" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">Checking...</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-xl bg-slate-950/80 border border-sky-400/15 px-3 py-2 flex items-center justify-between">
+              <span class="text-slate-300">Gemini Secret</span>
+              <span id="geminiHealthPill" class="text-[11px] font-semibold text-slate-400">Checking</span>
+            </div>
+            <div class="rounded-xl bg-slate-950/80 border border-sky-400/15 px-3 py-2 flex items-center justify-between">
+              <span class="text-slate-300">OpenAI Secret</span>
+              <span id="openaiStatusPill" class="text-[11px] font-semibold text-slate-400">Checking</span>
+            </div>
+          </div>
+          <form id="gatewayTokenForm" class="flex flex-col sm:flex-row gap-2">
+            <input id="gatewayTokenInput" type="password" autocomplete="off" placeholder="Optional Server Access Token (saved on this device)" class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/25 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs hover:bg-cyan-300 cursor-pointer">Apply</button>
+              <button type="button" id="checkHealthBtn" class="px-3 py-2 rounded-xl bg-slate-800 border border-sky-400/25 text-sky-200 text-xs font-semibold hover:border-cyan-400 cursor-pointer">Health</button>
+              <button type="button" id="testKeyBtn" class="px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-semibold hover:bg-emerald-500/30 cursor-pointer">Test Live</button>
+            </div>
+          </form>
+          <p id="apiDiagText" class="text-[11px] text-slate-400 hidden"></p>
+          <div class="pt-2 border-t border-sky-400/15 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-semibold text-emerald-300">Biotech Research &amp; Coding Pro Mode</p>
+              <p class="text-[11px] text-slate-400">Peer-reviewed science, Socratic tutor, Java/Python/CS &amp; create-on-order.</p>
+            </div>
+            <button type="button" id="biotechModeBtn" class="px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-semibold cursor-pointer">ON</button>
+          </div>
+        </div>
+
+        <!-- Context Rules, Memory Retrieval & Dual-AI Mode Card (No Fake Training) -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-white">Custom Rules &amp; Dual-AI Mode</h2>
+                <span id="masterBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 font-semibold">Dual-AI Synthesis</span>
+              </div>
+              <p id="trainMetaText" class="text-xs text-slate-400">Stored rules &amp; memories are retrieved by relevance (does not modify AI model weights).</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="masterUnlockBtn" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 font-semibold text-xs hover:bg-cyan-400/30 cursor-pointer">Dual-AI: ON</button>
+              <button id="runTrainBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs hover:bg-emerald-300 cursor-pointer">Audit Memory</button>
+            </div>
+          </div>
+          <div class="rounded-xl bg-slate-950/75 border border-sky-400/15 px-3 py-2 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+            <span id="trainStageText">Structured memory active (6 buckets • relevance retrieval)</span>
+            <span id="trainPctText" class="text-cyan-300 font-semibold">Verified</span>
+          </div>
+          <form id="teachForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
+            <input id="teachTrigger" type="text" placeholder="When I ask (e.g., my project)" class="sm:col-span-5 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <input id="teachAnswer" type="text" placeholder="Actleo replies..." class="sm:col-span-5 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button type="submit" class="sm:col-span-2 py-2 rounded-xl bg-purple-500/25 border border-purple-400/40 text-purple-200 font-semibold text-xs hover:bg-purple-500/35 cursor-pointer">Teach</button>
+          </form>
+          <div id="trainedList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Long-Term Memory Vault -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Long-Term Memory</h2>
+            <span id="memCountText" class="text-xs text-cyan-300">1 stored</span>
+          </div>
+          <form id="memoryForm" class="flex gap-2">
+            <input id="memoryInput" type="text" placeholder="Add a preference, goal, or fact to remember..." class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-semibold text-xs hover:bg-cyan-500/30 cursor-pointer">Save</button>
+          </form>
+          <div id="memoryList" class="space-y-2"></div>
+        </div>
+
+        <!-- Preferences, Deep Research & Probability Predictor -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Preferences &amp; Outcome Predictor</h2>
+              <p class="text-[11px] text-slate-400">Uses your preferences, deep research, statistics &amp; probability to predict results.</p>
+            </div>
+            <button type="button" id="predictModeBtn" class="px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-semibold cursor-pointer">ON</button>
+          </div>
+          <form id="prefForm" class="flex gap-2">
+            <input id="prefInput" type="text" placeholder="Add preference (e.g., low budget, Python first, wet-lab focus)..." class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-violet-400" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-violet-500/25 border border-violet-400/40 text-violet-200 font-semibold text-xs hover:bg-violet-500/35 cursor-pointer">Add</button>
+          </form>
+          <div id="prefList" class="flex flex-wrap gap-1.5"></div>
+          <form id="predictForm" class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-sky-400/15">
+            <input id="predictTopicInput" type="text" placeholder="Predict outcome (e.g., enzyme assay at pH 7, project success rate)..." class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/25 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button type="submit" id="runPredictBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-400 to-cyan-400 text-slate-950 font-semibold text-xs hover:opacity-90 cursor-pointer whitespace-nowrap">Deep Predict</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- VIEW 3: WEB SEARCH & POSSIBILITIES -->
+      <section id="view-search" class="app-view hidden flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-clean">
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white">Peer-Reviewed Scientific Search</h2>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300">No Wikipedia</span>
+          </div>
+          <form id="searchForm" class="flex gap-2">
+            <input id="searchInput" type="text" placeholder="Search PubMed / Europe PMC / Crossref papers..." class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/25 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs hover:bg-cyan-300 cursor-pointer">Scan</button>
+          </form>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-eng="pubmed" class="eng-btn text-xs px-3 py-1 rounded-full bg-slate-900 border border-emerald-400/25 text-emerald-200 hover:border-emerald-400 cursor-pointer">PubMed ↗</button>
+            <button type="button" data-eng="epmc" class="eng-btn text-xs px-3 py-1 rounded-full bg-slate-900 border border-emerald-400/25 text-emerald-200 hover:border-emerald-400 cursor-pointer">Europe PMC ↗</button>
+            <button type="button" data-eng="scholar" class="eng-btn text-xs px-3 py-1 rounded-full bg-slate-900 border border-sky-400/20 text-sky-200 hover:border-cyan-400 cursor-pointer">Scholar ↗</button>
+            <button type="button" data-eng="ncbi" class="eng-btn text-xs px-3 py-1 rounded-full bg-slate-900 border border-sky-400/20 text-sky-200 hover:border-cyan-400 cursor-pointer">NCBI ↗</button>
+            <button type="button" data-eng="cochrane" class="eng-btn text-xs px-3 py-1 rounded-full bg-slate-900 border border-sky-400/20 text-sky-200 hover:border-cyan-400 cursor-pointer">Cochrane ↗</button>
+            <button type="button" data-eng="sciencedirect" class="eng-btn text-xs px-3 py-1 rounded-full bg-slate-900 border border-sky-400/20 text-sky-200 hover:border-cyan-400 cursor-pointer">ScienceDirect ↗</button>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ranked Possibilities</h3>
+            <button id="speakPossBtn" type="button" class="text-xs text-cyan-300 hover:text-cyan-200 cursor-pointer">🔊 Read Aloud</button>
+          </div>
+          <div id="possList" class="space-y-2.5"></div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Web Intel</h3>
+            <span id="webStatusText" class="text-[11px] text-cyan-300">Ready</span>
+          </div>
+          <div id="webIntelList" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: AI PLATFORMS HUB -->
+      <section id="view-ai" class="app-view hidden flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-clean">
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Connected AI Platforms</h2>
+              <p class="text-xs text-slate-400">Type one prompt and launch it across any AI tool.</p>
+            </div>
+            <button id="openAddToolBtn" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs hover:bg-cyan-300 cursor-pointer">+ Add Tool</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="broadcastInput" type="text" placeholder="Prompt to copy &amp; send to any AI..." class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button id="copyPromptBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 text-cyan-200 text-xs font-medium hover:bg-slate-700 cursor-pointer">Copy</button>
+          </div>
+        </div>
+
+        <div id="platformsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+
+      <!-- VIEW 5: ORDERS & TASKS -->
+      <section id="view-tasks" class="app-view hidden flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-clean">
+        <!-- Biotech Research Project Tracker (15-Step Engine) -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Biotech Research Project (15-Step)</h2>
+              <p class="text-[11px] text-slate-400">Saves your project and actively runs the next digital research step.</p>
+            </div>
+            <span id="biotechStepBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">Step 1/15</span>
+          </div>
+          <div class="space-y-2">
+            <input id="biotechTitleInput" type="text" placeholder="Project Title (e.g., Enzyme kinetics of plant amylase)" class="w-full rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+            <input id="biotechHypInput" type="text" placeholder="Hypothesis or Research Gap..." class="w-full rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+            <div class="flex flex-col sm:flex-row gap-2">
+              <select id="biotechStepSelect" class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+                <option value="1">Step 1 — Research Objective</option>
+                <option value="2">Step 2 — Literature Investigation</option>
+                <option value="3">Step 3 — Established Knowledge</option>
+                <option value="4">Step 4 — Research Gaps</option>
+                <option value="5">Step 5 — Research Questions</option>
+                <option value="6">Step 6 — Testable Hypotheses</option>
+                <option value="7">Step 7 — Scientific Feasibility</option>
+                <option value="8">Step 8 — Materials, Equipment &amp; Budget</option>
+                <option value="9">Step 9 — Experimental Methodology</option>
+                <option value="10">Step 10 — Controls, Variables &amp; Observations</option>
+                <option value="11">Step 11 — Lab Safety &amp; Ethics Review</option>
+                <option value="12">Step 12 — Execution Schedule</option>
+                <option value="13">Step 13 — Digital Research Tasks</option>
+                <option value="14">Step 14 — Experimental Data Analysis</option>
+                <option value="15">Step 15 — Next Research Action</option>
+              </select>
+              <button type="button" id="biotechRunStepBtn" class="px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs hover:bg-emerald-300 cursor-pointer whitespace-nowrap">Save &amp; Run Next Step</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tasks -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Assistant Tasks</h2>
+            <button id="speakTasksBtn" type="button" class="text-xs text-cyan-300 hover:text-cyan-200 cursor-pointer">🔊 Read Tasks</button>
+          </div>
+          <form id="taskForm" class="flex gap-2">
+            <input id="taskInput" type="text" placeholder="Add a new task or reminder..." class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs hover:bg-emerald-300 cursor-pointer">Add</button>
+          </form>
+          <div id="tasksList" class="space-y-2"></div>
+        </div>
+
+        <!-- Quick Focus Timer & Daily Briefing -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Focus Timer &amp; Daily Briefing</h2>
+            <button id="runBriefingBtn" type="button" class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-xs font-medium cursor-pointer">☀ Daily Briefing</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-timer-min="5" class="quick-timer-btn px-3 py-2 rounded-xl bg-slate-950/90 border border-sky-400/20 text-xs font-semibold text-cyan-200 hover:border-cyan-400/50 cursor-pointer">⏱ 5 min</button>
+            <button type="button" data-timer-min="15" class="quick-timer-btn px-3 py-2 rounded-xl bg-slate-950/90 border border-sky-400/20 text-xs font-semibold text-cyan-200 hover:border-cyan-400/50 cursor-pointer">⏱ 15 min</button>
+            <button type="button" data-timer-min="25" class="quick-timer-btn px-3 py-2 rounded-xl bg-slate-950/90 border border-sky-400/20 text-xs font-semibold text-cyan-200 hover:border-cyan-400/50 cursor-pointer">⏱ 25 min</button>
+          </div>
+        </div>
+
+        <!-- Smart Voice Notes & Auto-Summary -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Voice Notes</h2>
+            <button id="summarizeNotesBtn" type="button" class="px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-medium cursor-pointer">✨ Summarize</button>
+          </div>
+          <form id="noteForm" class="flex gap-2">
+            <input id="noteInput" type="text" placeholder="Save a quick note or idea..." class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs hover:bg-cyan-300 cursor-pointer">Save</button>
+          </form>
+          <div id="notesList" class="space-y-2"></div>
+        </div>
+
+        <!-- Immutable Command Ledger -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Immutable Order Ledger</h2>
+              <p class="text-xs text-slate-400">Your exact commands are never overwritten.</p>
+            </div>
+            <span id="orderCountPill" class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">0 orders</span>
+          </div>
+          <div id="ordersList" class="space-y-2"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- NATIVE-STYLE BOTTOM NAVIGATION BAR -->
+    <nav class="shrink-0 px-2 py-2 border-t border-sky-400/15 bg-slate-950/90 backdrop-blur-lg grid grid-cols-5 gap-1">
+      <button type="button" data-view="home" class="nav-item active flex flex-col items-center justify-center py-1 rounded-xl cursor-pointer">
+        <span class="nav-pill px-3 py-1 rounded-full"><i data-lucide="sparkles" class="w-4 h-4"></i></span>
+        <span class="text-[10px] font-medium mt-0.5">Assistant</span>
+      </button>
+      <button type="button" data-view="brain" class="nav-item flex flex-col items-center justify-center py-1 rounded-xl cursor-pointer">
+        <span class="nav-pill px-3 py-1 rounded-full"><i data-lucide="brain-circuit" class="w-4 h-4"></i></span>
+        <span class="text-[10px] font-medium mt-0.5">Brain</span>
+      </button>
+      <button type="button" data-view="search" class="nav-item flex flex-col items-center justify-center py-1 rounded-xl cursor-pointer">
+        <span class="nav-pill px-3 py-1 rounded-full"><i data-lucide="globe" class="w-4 h-4"></i></span>
+        <span class="text-[10px] font-medium mt-0.5">Search</span>
+      </button>
+      <button type="button" data-view="ai" class="nav-item flex flex-col items-center justify-center py-1 rounded-xl cursor-pointer">
+        <span class="nav-pill px-3 py-1 rounded-full"><i data-lucide="blocks" class="w-4 h-4"></i></span>
+        <span class="text-[10px] font-medium mt-0.5">AI Hub</span>
+      </button>
+      <button type="button" data-view="tasks" class="nav-item flex flex-col items-center justify-center py-1 rounded-xl cursor-pointer">
+        <span class="nav-pill px-3 py-1 rounded-full"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+        <span class="text-[10px] font-medium mt-0.5">Tasks</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- SETTINGS & INSTALL MODAL -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="glass rounded-2xl w-full max-w-md max-h-[88vh] overflow-y-auto scroll-clean p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-sky-400/15 pb-3">
+        <h3 class="text-sm font-semibold text-white">Actleo Settings &amp; Phone App</h3>
+        <button type="button" id="closeSettingsBtn" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-xs font-medium text-white">No-Overwrite Command Lock</div>
+            <div class="text-[11px] text-slate-400">Preserve your exact wording immutably</div>
+          </div>
+          <button id="lockSwitchBtn" type="button" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/40 cursor-pointer">LOCKED</button>
+        </div>
+
+        <!-- 3D Companion Glow Theme -->
+        <div class="space-y-2">
+          <div class="text-xs font-medium text-white">3D Glow Theme</div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button type="button" data-glow="cyan" class="glow-btn px-2 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer">Cyan</button>
+            <button type="button" data-glow="violet" class="glow-btn px-2 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer">Violet</button>
+            <button type="button" data-glow="emerald" class="glow-btn px-2 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer">Green</button>
+            <button type="button" data-glow="gold" class="glow-btn px-2 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer">Gold</button>
+            <button type="button" data-glow="pink" class="glow-btn px-2 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer">Pink</button>
+          </div>
+        </div>
+
+        <!-- Voice Persona: Male / Female / Cute -->
+        <div class="space-y-2">
+          <div class="text-xs font-medium text-white">Voice Style</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-vstyle="male" class="vstyle-btn px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer">Male</button>
+            <button type="button" data-vstyle="female" class="vstyle-btn px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer">Female</button>
+            <button type="button" data-vstyle="cute" class="vstyle-btn px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer">Cute</button>
+          </div>
+        </div>
+
+        <!-- Voice Script / Speaking Personality -->
+        <div class="space-y-2">
+          <label for="voiceScriptSelect" class="block text-xs font-medium text-white">Voice Script &amp; Tone</label>
+          <select id="voiceScriptSelect" class="w-full rounded-xl bg-slate-950 border border-sky-400/25 px-3 py-2 text-xs text-white focus:outline-none">
+            <option value="friendly">Friendly Companion — warm, natural &amp; helpful</option>
+            <option value="sharp">Calm &amp; Sharp — smart, crisp &amp; strategic</option>
+            <option value="cute">Cute &amp; Playful — cheerful, sweet &amp; energetic</option>
+            <option value="direct">Short &amp; Direct — ultra-concise 1–2 sentence answers</option>
+          </select>
+          <textarea id="customScriptInput" rows="2" placeholder="Custom voice script (e.g., Call me Boss, speak warmly and keep replies simple)" class="w-full rounded-xl bg-slate-950 border border-sky-400/25 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 resize-none"></textarea>
+        </div>
+
+        <div>
+          <label for="voiceSelect" class="block text-xs text-slate-300 mb-1">System Voice (Optional Override)</label>
+          <select id="voiceSelect" class="w-full rounded-xl bg-slate-950 border border-sky-400/25 px-3 py-2 text-xs text-white focus:outline-none"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1"><span>Speed</span><span id="rateVal">1.0x</span></div>
+            <input id="rateRange" type="range" min="0.7" max="1.4" step="0.05" value="1.0" class="w-full accent-cyan-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1"><span>Pitch</span><span id="pitchVal">0.95</span></div>
+            <input id="pitchRange" type="range" min="0.6" max="1.3" step="0.05" value="0.95" class="w-full accent-cyan-400" />
+          </div>
+        </div>
+
+        <!-- Phone Control & Banking Restriction Guard -->
+        <div class="rounded-xl bg-slate-950/85 border border-rose-400/30 p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-semibold text-rose-300">Banking &amp; UPI Restriction Guard</div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">ALWAYS ON</span>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            Actleo automatically blocks voice &amp; text control for banking, UPI, and payment apps (GPay, PhonePe, Paytm, BHIM, YONO SBI, HDFC, ICICI, Axis, Kotak, Cred, NetBanking).
+          </p>
+          <form id="blockAppForm" class="flex gap-1.5">
+            <input id="blockAppInput" type="text" placeholder="Add another restricted app (e.g., Gallery)" class="flex-1 rounded-lg bg-slate-900 border border-sky-400/20 px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-rose-400" />
+            <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-500/25 border border-rose-400/40 text-rose-200 text-[11px] font-semibold cursor-pointer">Block</button>
+          </form>
+          <div id="blockedAppsList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Owner PIN / Passphrase Lock for Phone Actions -->
+        <div class="rounded-xl bg-slate-950/85 border border-sky-400/20 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-semibold text-white">Owner PIN / Passphrase Lock</div>
+              <div class="text-[10px] text-slate-400">Require your PIN before launching phone apps or calls</div>
+            </div>
+            <span id="pinStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400">OFF</span>
+          </div>
+          <form id="ownerPinForm" class="flex gap-1.5">
+            <input id="ownerPinInput" type="password" autocomplete="off" placeholder="Set PIN or secret word (e.g., 2468)" class="flex-1 rounded-lg bg-slate-900 border border-sky-400/20 px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-cyan-400 text-slate-950 text-[11px] font-semibold cursor-pointer">Save</button>
+            <button id="clearPinBtn" type="button" class="px-2 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-[11px] cursor-pointer">Off</button>
+          </form>
+        </div>
+
+        <div class="rounded-xl bg-slate-950/80 border border-cyan-400/20 p-3 space-y-1.5">
+          <div class="text-xs font-semibold text-cyan-300">Install on Android Home Screen</div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            When hosted on an HTTPS link (such as Netlify Drop or GitHub Pages), Chrome shows an <strong>Install App</strong> prompt so Actleo runs full-screen with its own Android app icon and native microphone access.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <button id="testVoiceBtn" type="button" class="px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-xs font-medium cursor-pointer">🔊 Test Voice</button>
+          <button id="saveHtmlBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer">Save App File</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD CUSTOM AI TOOL MODAL -->
+  <div id="addToolModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="glass rounded-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-sky-400/15 pb-3">
+        <h3 class="text-sm font-semibold text-white">Connect AI Tool</h3>
+        <button type="button" id="closeAddToolBtn" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="addToolForm" class="space-y-3">
+        <input id="toolName" type="text" required placeholder="Tool name (e.g., DeepSeek, Grok)" class="w-full rounded-xl bg-slate-950 border border-sky-400/25 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400" />
+        <input id="toolUrl" type="url" required placeholder="https://..." class="w-full rounded-xl bg-slate-950 border border-sky-400/25 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400" />
+        <input id="toolDesc" type="text" required placeholder="Short description" class="w-full rounded-xl bg-slate-950 border border-sky-400/25 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400" />
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancelAddToolBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs cursor-pointer">Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- OWNER PIN VERIFICATION MODAL -->
+  <div id="pinModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+    <div class="glass rounded-2xl w-full max-w-xs p-5 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-sky-400/15 pb-2.5">
+        <h3 class="text-sm font-semibold text-white">Owner Verification</h3>
+        <button type="button" id="closePinModalBtn" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p id="pinModalDesc" class="text-xs text-slate-300">Enter your Owner PIN to run this phone action.</p>
+      <form id="pinVerifyForm" class="space-y-3">
+        <input id="pinVerifyInput" type="password" autocomplete="off" required placeholder="Enter PIN or passphrase" class="w-full rounded-xl bg-slate-950 border border-sky-400/30 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400" />
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancelPinModalBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs cursor-pointer">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastRoot" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORE_KEY = 'actleo_neat_pwa_v1';
+      function loadSaved() {
+        try {
+          const obj = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+          if (obj && (obj.apiKey || obj.openaiKey)) {
+            delete obj.apiKey;
+            delete obj.openaiKey;
+            localStorage.setItem(STORE_KEY, JSON.stringify(obj));
+          }
+          return obj;
+        } catch (_) { return null; }
+      }
+      function persist() {
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify({
+            lock: state.lock,
+            voiceOn: state.voiceOn,
+            lang: state.lang,
+            petType: state.petType,
+            rate: state.rate,
+            pitch: state.pitch,
+            voiceURI: state.voiceURI,
+            mastery: state.mastery,
+            trained: state.trained,
+            memories: state.memories,
+            tasks: state.tasks,
+            orders: state.orders,
+            platforms: state.platforms,
+            blockedApps: state.blockedApps,
+            ownerPin: state.ownerPin,
+            voiceStyle: state.voiceStyle,
+            voiceScript: state.voiceScript,
+            customScript: state.customScript,
+            glowTheme: state.glowTheme,
+            notes: state.notes,
+            biotechMode: state.biotechMode,
+            biotechProject: state.biotechProject,
+            preferences: state.preferences,
+            predictMode: state.predictMode,
+            masterUnlocked: state.masterUnlocked,
+            references: state.references,
+            executionLog: state.executionLog
+          }));
+        } catch (_) {}
+      }
+
+      const DEFAULT_PLATFORMS = [
+        { id: 'gemini', name: 'Google Gemini', desc: 'Multimodal AI assistant & planner', url: 'https://gemini.google.com/app', qUrl: 'https://gemini.google.com/app', on: true },
+        { id: 'chatgpt', name: 'ChatGPT', desc: 'Conversational AI & drafting', url: 'https://chatgpt.com/', qUrl: 'https://chatgpt.com/?q={q}', on: true },
+        { id: 'claude', name: 'Claude', desc: 'Deep writing & coding analysis', url: 'https://claude.ai/new', qUrl: 'https://claude.ai/new?q={q}', on: true },
+        { id: 'perplexity', name: 'Perplexity AI', desc: 'Real-time cited web research', url: 'https://www.perplexity.ai/', qUrl: 'https://www.perplexity.ai/search?q={q}', on: true },
+        { id: 'copilot', name: 'GitHub Copilot', desc: 'Software engineering & debugging', url: 'https://github.com/copilot', qUrl: 'https://github.com/copilot', on: true },
+        { id: 'notebooklm', name: 'NotebookLM', desc: 'Source-grounded research & audio', url: 'https://notebooklm.google.com/', qUrl: 'https://notebooklm.google.com/', on: true }
+      ];
+
+      const PRETRAINED = [
+        { domain: 'Career', kw: ['resume', 'cv', 'internship', 'job', 'interview', 'salary', 'career'], ans: 'Lead every resume bullet with measurable impact (what you built + the result), tailor skills to the role, and prepare 3 real stories showing how you solved tough problems.' },
+        { domain: 'Business', kw: ['startup', 'business', 'idea', 'saas', 'pricing', 'market', 'customers'], ans: 'Talk to 10 potential customers before building, prove they will pay for the solution, and launch a simple version in 2 weeks to test real demand.' },
+        { domain: 'Finance', kw: ['budget', 'saving', 'invest', 'debt', 'expense', 'income'], ans: 'Keep a 3 to 6 month emergency fund first, clear high-interest debt quickly, and automate monthly savings before spending.' },
+        { domain: 'AI & Tech', kw: ['ai', 'machine learning', 'llm', 'rag', 'neural', 'model', 'prompt', 'chatbot'], ans: 'Use clear instructions plus real context for accurate answers, test changes on a fixed set of questions, and keep prompts concise.' },
+        { domain: 'Coding', kw: ['code', 'app', 'python', 'javascript', 'html', 'api', 'bug', 'debug', 'website'], ans: 'Break the problem into small testable pieces, reproduce the bug first, check console errors, and keep your code clean and modular.' },
+        { domain: 'Study', kw: ['study', 'exam', 'learn', 'memorize', 'notes', 'revision', 'college', 'school'], ans: 'Test yourself without looking at notes (active recall), review after 1, 3, and 7 days, and explain the topic out loud in simple words.' },
+        { domain: 'Productivity', kw: ['focus', 'procrastinate', 'routine', 'habit', 'morning', 'schedule', 'time management'], ans: 'Pick your single most important task first, work in a 25-minute distraction-free block, and remove phone notifications until it is done.' },
+        { domain: 'Writing', kw: ['email', 'letter', 'write', 'message', 'reply', 'draft', 'caption'], ans: 'Start with the main point in the first sentence, keep paragraphs short, and end with one clear next step.' },
+        { domain: 'Communication', kw: ['speak', 'confidence', 'presentation', 'speech', 'english', 'public speaking'], ans: 'Slow down your pace, pause for one second between key points, and focus on helping the listener rather than memorizing every word.' },
+        { domain: 'Decision Making', kw: ['decide', 'choice', 'confused', 'option', 'should i', 'compare'], ans: 'Write down the top 2 options, compare worst-case risk vs. best-case upside over the next 6 months, and pick the one that keeps more doors open.' },
+        { domain: 'Wellness', kw: ['sleep', 'tired', 'stress', 'workout', 'exercise', 'water', 'health'], ans: 'Protect 7 to 8 hours of consistent sleep, drink water first thing in the morning, and take a 20-minute walk to reset focus and energy.' },
+        { domain: 'Creative Ideas', kw: ['creative', 'youtube', 'content', 'video', 'story', 'design', 'brand'], ans: 'Hook attention in the first 3 seconds with a bold question or visual, deliver one clear takeaway, and keep your style consistent.' },
+        { domain: 'Travel', kw: ['trip', 'travel', 'itinerary', 'vacation', 'pack', 'hotel', 'flight'], ans: 'Group nearby places by day to cut travel time, book key transport early, and leave 20% of each day unscheduled for rest and discovery.' },
+        { domain: 'Tamil & Tanglish', kw: ['tamil', 'tanglish', 'thanglish', 'translate', 'meaning', 'vanakkam', 'epdi'], ans: 'Tap EN / TN / TA at the top right anytime — I can speak in Simple English, Tanglish, or Tamil!' },
+        { domain: 'Mathematics', kw: ['math', 'formula', 'algebra', 'calculus', 'percentage', 'probability', 'equation'], ans: 'Break equations step by step: find the unknown, check units, and test your final answer back in the formula.' },
+        { domain: 'Science & Physics', kw: ['physics', 'chemistry', 'biology', 'science', 'gravity', 'energy', 'atom'], ans: 'Link every topic to a real-life example first, then connect the rule and units so it stays easy to remember.' },
+        { domain: 'Interview Mastery', kw: ['interview', 'hr round', 'tell me about yourself', 'weakness', 'strength'], ans: 'Use STAR (Situation, Task, Action, Result) in under 90 seconds, and end every answer with a clear result.' },
+        { domain: 'Negotiation & Sales', kw: ['negotiate', 'sell', 'pitch', 'client', 'deal', 'persuade'], ans: 'Listen first to find what they really need, talk about the value you give, and always keep a backup plan.' },
+        { domain: 'Personal Brand', kw: ['linkedin', 'portfolio', 'followers', 'personal brand', 'networking'], ans: 'Share one useful tip or project each week, keep your profile simple, and connect genuinely with people.' },
+        { domain: 'System Design', kw: ['architecture', 'database', 'scale', 'server', 'cloud', 'security', 'deploy'], ans: 'Start simple, measure what slows down before changing it, protect passwords and keys, and back up your work.' },
+        { domain: 'Java Programming', kw: ['java', 'jvm', 'spring', 'oop', 'class', 'interface', 'arraylist', 'hashmap', 'maven', 'gradle'], ans: 'Keep classes clean and single-purpose, use interfaces for flexibility, handle exceptions clearly, and prefer Streams or Collections over raw arrays.' },
+        { domain: 'Python Programming', kw: ['python', 'pandas', 'numpy', 'flask', 'fastapi', 'django', 'pip', 'venv', 'script'], ans: 'Use virtual environments, write clean functions with type hints, use list comprehensions and Pandas/NumPy for data work, and test edge cases early.' },
+        { domain: 'C, C++ & Systems', kw: ['c++', 'cpp', 'pointer', 'memory', 'stl', 'compiler', 'linux', 'operating system', 'network', 'tcp'], ans: 'Manage memory safely with smart pointers and RAII in C++, watch buffer bounds, and understand CPU cache, processes, and sockets.' },
+        { domain: 'Web & SQL Full-Stack', kw: ['javascript', 'html', 'css', 'react', 'node', 'sql', 'mysql', 'postgres', 'mongodb', 'api', 'rest'], ans: 'Build semantic HTML, responsive CSS, clean async/await JS, indexed SQL queries with parameterized inputs, and clear REST API contracts.' },
+        { domain: 'DSA & Algorithms', kw: ['dsa', 'algorithm', 'data structure', 'tree', 'graph', 'dynamic programming', 'recursion', 'sorting', 'leetcode', 'big o'], ans: 'Identify the pattern first (two pointers, sliding window, BFS/DFS, or DP), check time and space complexity, and dry-run on small inputs.' },
+        { domain: 'Bioinformatics & ML', kw: ['bioinformatics', 'biopython', 'fasta', 'blast', 'sequence', 'alignment', 'protein', 'genomics', 'machine learning', 'pytorch'], ans: 'Use Biopython and NCBI/EBI APIs for sequence parsing, validate models with proper train/test splits, and document dataset versions for reproducibility.' },
+        { domain: 'Biotechnology Research', kw: ['biotech', 'biotechnology', 'pcr', 'dna', 'rna', 'enzyme', 'microbiology', 'genetics', 'immunology', 'cell culture', 'hypothesis', 'pubmed'], ans: 'Ground every claim in peer-reviewed journals (PubMed, Europe PMC, Crossref) and standard textbooks, define positive and negative controls clearly, and follow lab safety and institutional supervision.' },
+        { domain: 'Deep Learning & LLMs', kw: ['llm', 'transformer', 'neural network', 'deep learning', 'fine tune', 'rag', 'embeddings', 'diffusion', 'agent', 'prompt engineering'], ans: 'Start with strong retrieval (RAG) and clear evaluation benchmarks before fine-tuning, track latency and hallucinations, and validate outputs on real test cases.' },
+        { domain: 'AI Engineering & MLOps', kw: ['mlops', 'dataset', 'overfitting', 'gradient', 'loss function', 'accuracy', 'f1 score', 'tensorflow', 'huggingface', 'gpu'], ans: 'Clean your dataset first, split train/validation/test cleanly without leakage, log every experiment, and monitor model drift after deployment.' },
+        { domain: 'Friendly Companion EQ', kw: ['bored', 'tired', 'stressed', 'sad', 'lonely', 'motivate', 'friend', 'macha', 'bro', 'chill'], ans: 'Hey, take a breather — you are doing better than you think! Tell me what is on your mind and we will figure it out together step by step.' },
+        { domain: 'Statistics & Probability', kw: ['statistics', 'probability', 'bayes', 'bayesian', 'p-value', 'anova', 't-test', 'regression', 'variance', 'confidence interval', 'standard deviation', 'distribution'], ans: 'Check sample size, distribution, and variance first; report confidence intervals and effect sizes alongside p-values, and update priors with Bayesian probability rather than guessing.' },
+        { domain: 'Deep Research & Forecasting', kw: ['predict', 'prediction', 'forecast', 'deep research', 'odds', 'chance', 'likelihood', 'scenario', 'expected value', 'risk', 'sensitivity'], ans: 'Combine base rates from peer-reviewed studies with your constraints, model Best / Expected / Worst scenarios with percentage ranges, and identify the top variables that can flip the outcome.' },
+        { domain: 'Easy Lab & Biotech Techniques', kw: ['technique', 'pcr', 'electrophoresis', 'elisa', 'western blot', 'chromatography', 'spectrophotometer', 'centrifuge', 'titration', 'autoclave', 'pipette', 'aseptic'], ans: 'Break every lab technique into 4 easy parts: (1) simple everyday analogy of what it separates or measures, (2) short step-by-step flow and why each step matters, (3) positive/negative controls and common mistakes, and (4) 1 quick check question.' }
+      ];
+
+      const saved = loadSaved();
+      const state = {
+        view: 'home',
+        mode: 'standby',
+        chatVisible: false,
+        lock: saved?.lock ?? true,
+        voiceOn: saved?.voiceOn ?? true,
+        lang: saved?.lang ?? 'en',
+        petType: saved?.petType ?? 'dog',
+        petHappyUntil: 0,
+        petPointer: { x: 0, y: 0, active: false },
+        rate: saved?.rate ?? 1.0,
+        pitch: saved?.pitch ?? 0.95,
+        voiceURI: saved?.voiceURI ?? '',
+        gatewayHealth: { checked: false, reachable: false, geminiConfigured: false, openaiConfigured: false, tokenRequired: false },
+        gatewayToken: (() => { try { return localStorage.getItem('actleo_gw_token') || ''; } catch (_) { return ''; } })(),
+        mastery: 100.0,
+        trained: saved?.trained ?? [],
+        memories: saved?.memories?.length ? saved.memories : [{ id: 'm1', text: 'Never overwrite user commands.' }],
+        tasks: saved?.tasks?.length ? saved.tasks : [{ id: 't1', text: 'Test speaking reply by tapping 🔊 Speak', done: false }],
+        orders: saved?.orders ?? [],
+        platforms: saved?.platforms?.length ? saved.platforms : DEFAULT_PLATFORMS,
+        blockedApps: Array.isArray(saved?.blockedApps) ? saved.blockedApps : [],
+        ownerPin: saved?.ownerPin ?? '',
+        voiceStyle: saved?.voiceStyle ?? 'female',
+        voiceScript: saved?.voiceScript ?? 'friendly',
+        customScript: saved?.customScript ?? '',
+        glowTheme: saved?.glowTheme ?? 'cyan',
+        notes: Array.isArray(saved?.notes) ? saved.notes : [],
+        biotechMode: saved?.biotechMode ?? true,
+        biotechProject: saved?.biotechProject ?? { title: '', hypothesis: '', step: 1 },
+        preferences: Array.isArray(saved?.preferences) ? saved.preferences : [],
+        predictMode: saved?.predictMode ?? true,
+        masterUnlocked: saved?.masterUnlocked ?? true,
+        references: Array.isArray(saved?.references) ? saved.references : [],
+        executionLog: Array.isArray(saved?.executionLog) ? saved.executionLog : [],
+        handsFree: false,
+        mood: 'normal',
+        moodUntil: 0,
+        pendingImage: null,
+        pendingAction: null,
+        feed: [],
+        lastQuery: 'Artificial Intelligence 2026',
+        poss: [],
+        intel: []
+      };
+
+      // ---------- PWA INSTALL HOOK ----------
+      let deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById('installAppBtn');
+        if (btn) { btn.classList.remove('hidden'); btn.classList.add('flex'); }
+      });
+
+      function toast(msg) {
+        const root = document.getElementById('toastRoot');
+        const el = document.createElement('div');
+        el.className = 'px-4 py-2 rounded-full bg-slate-900/95 border border-cyan-400/40 text-xs text-cyan-100 shadow-xl transition-opacity duration-300';
+        el.textContent = msg;
+        root.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2500);
+      }
+
+      function esc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function copyStr(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard')).catch(() => fallbackCopy(text));
+        } else fallbackCopy(text);
+      }
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('Copied to clipboard'); } catch (_) {}
+        ta.remove();
+      }
+
+      // ---------- VOICE SYNTHESIS & RECOGNITION ----------
+      let voices = [];
+      function loadVoices() {
+        if (!('speechSynthesis' in window)) return;
+        voices = window.speechSynthesis.getVoices() || [];
+        const sel = document.getElementById('voiceSelect');
+        if (!sel) return;
+        sel.innerHTML = '';
+        if (!voices.length) {
+          const o = document.createElement('option');
+          o.value = ''; o.textContent = 'Default System Voice';
+          sel.appendChild(o);
+          return;
+        }
+        if (!state.voiceURI) {
+          const pref = voices.find(v => /en-GB/i.test(v.lang)) || voices.find(v => /en-/i.test(v.lang)) || voices[0];
+          if (pref) state.voiceURI = pref.voiceURI;
+        }
+        voices.forEach(v => {
+          const o = document.createElement('option');
+          o.value = v.voiceURI;
+          o.textContent = `${v.name} (${v.lang})`;
+          if (v.voiceURI === state.voiceURI) o.selected = true;
+          sel.appendChild(o);
+        });
+      }
+
+      function setMode(m) {
+        state.mode = m;
+        const orb = document.getElementById('arcOrbBtn');
+        const title = document.getElementById('orbStatusTitle');
+        if (!orb || !title) return;
+        orb.classList.remove('speaking', 'listening');
+        if (m === 'speaking') { title.textContent = 'Actleo is speaking...'; }
+        else if (m === 'listening') { title.textContent = 'Actleo is listening...'; }
+        else if (m === 'processing') { title.textContent = 'Actleo is thinking...'; }
+        else { title.textContent = 'Actleo is online'; }
+      }
+
+      const VOICE_PRESETS = {
+        male:   { rate: 0.96, pitch: 0.78, rx: /male|david|daniel|alex|james|mark|rishi|george|arthur|gbd|iol|ene|tpd/i },
+        female: { rate: 1.02, pitch: 1.12, rx: /female|samantha|victoria|karen|zira|veena|susan|aria|jenny|gba|sfg|ena|tpc/i },
+        cute:   { rate: 1.12, pitch: 1.52, rx: /female|samantha|zira|aria|jenny|veena|gba|sfg|ena/i }
+      };
+
+      function pickVoiceForStyle(hasTamil) {
+        if (!voices.length) voices = window.speechSynthesis.getVoices() || [];
+        if (hasTamil) return voices.find(x => /ta-IN|ta/i.test(x.lang)) || voices[0];
+        if (state.voiceURI) {
+          const manual = voices.find(x => x.voiceURI === state.voiceURI);
+          if (manual) return manual;
+        }
+        const preset = VOICE_PRESETS[state.voiceStyle] || VOICE_PRESETS.female;
+        const enVoices = voices.filter(x => /^en/i.test(x.lang));
+        return enVoices.find(x => preset.rx.test(x.name + ' ' + x.voiceURI)) || enVoices[0] || voices[0];
+      }
+
+      function applyVoicePreset(style, preview = false) {
+        const p = VOICE_PRESETS[style] || VOICE_PRESETS.female;
+        state.voiceStyle = style;
+        state.rate = p.rate;
+        state.pitch = p.pitch;
+        state.voiceURI = '';
+        persist();
+        syncControls();
+        renderVoiceStyleUI();
+        if (preview) {
+          const prevOn = state.voiceOn;
+          state.voiceOn = true;
+          const samples = {
+            male: 'Hey, I am Actleo in male voice. Ready when you are.',
+            female: 'Hi! I am Actleo in female voice. How can I help you today?',
+            cute: 'Hehe! Hi! I am Actleo in cute voice! Ready for our next adventure!'
+          };
+          speak(samples[style] || samples.female);
+          state.voiceOn = prevOn;
+        }
+      }
+
+      function renderVoiceStyleUI() {
+        document.querySelectorAll('.vstyle-btn').forEach(btn => {
+          const active = btn.getAttribute('data-vstyle') === state.voiceStyle;
+          btn.className = active
+            ? 'vstyle-btn px-3 py-2 rounded-xl border border-cyan-400 bg-cyan-400/20 text-cyan-200 text-xs font-semibold transition cursor-pointer'
+            : 'vstyle-btn px-3 py-2 rounded-xl border border-sky-400/20 bg-slate-950 text-slate-300 text-xs font-semibold hover:border-cyan-400/40 transition cursor-pointer';
+        });
+        const vs = document.getElementById('voiceScriptSelect');
+        if (vs) vs.value = state.voiceScript || 'friendly';
+        const cs = document.getElementById('customScriptInput');
+        if (cs) cs.value = state.customScript || '';
+      }
+
+      function cleanForSpeech(text) {
+        return String(text || '')
+          .replace(/```[\s\S]*?```/g, ' I have written the code for you in chat. ')
+          .replace(/https?:\/\/\S+/g, '')
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+          .replace(/[*_`#•~>|]/g, '')
+          .replace(/\bORD-\d+\b/g, '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 360);
+      }
+
+      function speak(text) {
+        if (!state.voiceOn || !text || !('speechSynthesis' in window)) return;
+        try {
+          const clean = cleanForSpeech(text);
+          if (!clean) return;
+          const busy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+          if (busy) window.speechSynthesis.cancel();
+          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+          const hasTamil = /[\u0B80-\u0BFF]/.test(clean) || state.lang === 'ta';
+          const v = pickVoiceForStyle(hasTamil);
+          const u = new SpeechSynthesisUtterance(clean);
+          if (v) u.voice = v;
+          u.lang = hasTamil ? 'ta-IN' : (v?.lang || 'en-US');
+          u.rate = Number(state.rate) || 1.0;
+          u.pitch = Number(state.pitch) || 1.0;
+          u.onstart = () => { setMode('speaking'); document.getElementById('stopSpeechBtn').classList.remove('hidden'); };
+          u.onend = () => {
+            setMode('standby');
+            document.getElementById('stopSpeechBtn').classList.add('hidden');
+            if (state.handsFree && state.view === 'home' && !listening) {
+              setTimeout(() => { if (state.handsFree && !listening) toggleMic(); }, 550);
+            }
+          };
+          u.onerror = () => { setMode('standby'); document.getElementById('stopSpeechBtn').classList.add('hidden'); };
+          if (busy) setTimeout(() => { try { window.speechSynthesis.speak(u); } catch (_) {} }, 60);
+          else window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+
+      function stopSpeak() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        setMode('standby');
+        document.getElementById('stopSpeechBtn').classList.add('hidden');
+      }
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let rec = null, listening = false;
+      function toggleMic() {
+        if (!SpeechRec) {
+          toast('Use your Android keyboard 🎤 mic to speak!');
+          speak('Use your keyboard microphone icon to speak your order, and I will reply aloud.');
+          document.getElementById('chatInput').focus();
+          return;
+        }
+        if (listening && rec) { rec.stop(); return; }
+        stopSpeak();
+        rec = new SpeechRec();
+        rec.lang = state.lang === 'ta' ? 'ta-IN' : 'en-US';
+        rec.interimResults = true;
+        rec.onstart = () => { listening = true; setMode('listening'); };
+        let handledFinal = false;
+        rec.onresult = (e) => {
+          let txt = '', fin = false;
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            txt += e.results[i][0].transcript;
+            if (e.results[i].isFinal) fin = true;
+          }
+          document.getElementById('chatInput').value = txt;
+          if (fin && txt.trim() && !handledFinal) {
+            handledFinal = true;
+            try { rec.stop(); } catch (_) {}
+            document.getElementById('chatInput').value = '';
+            handleOrder(txt.trim(), 'VOICE');
+          }
+        };
+        rec.onerror = (ev) => {
+          listening = false; setMode('standby');
+          const code = ev?.error || '';
+          if (code === 'no-speech' || code === 'aborted') {
+            if (state.handsFree && state.view === 'home') {
+              setTimeout(() => { if (state.handsFree && !listening) toggleMic(); }, 700);
+            }
+            return;
+          }
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            toast('Allow Microphone permission in Chrome site settings (or use keyboard 🎤).');
+            document.getElementById('chatInput').focus();
+          }
+        };
+        rec.onend = () => { listening = false; if (state.mode === 'listening') setMode('standby'); };
+        try { rec.start(); } catch (_) { listening = false; setMode('standby'); }
+      }
+
+      // ---------- INTERACTIVE ANIMATED ROBOT PET COMPANION ----------
+      let petAudioCtx = null;
+      function playPetChirp(kind) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!petAudioCtx) petAudioCtx = new AC();
+          if (petAudioCtx.state === 'suspended') petAudioCtx.resume();
+          const osc = petAudioCtx.createOscillator();
+          const g = petAudioCtx.createGain();
+          osc.connect(g); g.connect(petAudioCtx.destination);
+          const now = petAudioCtx.currentTime;
+          osc.type = kind === 'cat' ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(kind === 'cat' ? 680 : 480, now);
+          osc.frequency.exponentialRampToValueAtTime(kind === 'cat' ? 1040 : 780, now + 0.12);
+          g.gain.setValueAtTime(0.06, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now); osc.stop(now + 0.19);
+        } catch (_) {}
+      }
+
+      const petParticles = [];
+      function spawnPetSparks(count = 6) {
+        for (let i = 0; i < count; i++) {
+          petParticles.push({
+            x: 80 + (Math.random() - 0.5) * 44,
+            y: 66 + (Math.random() - 0.5) * 24,
+            vx: (Math.random() - 0.5) * 1.4,
+            vy: -0.9 - Math.random() * 1.1,
+            life: 1.0,
+            heart: i % 2 === 0
+          });
+        }
+      }
+
+      function initOrbCanvas() {
+        const canvas = document.getElementById('arcOrbCanvas');
+        if (!canvas || !window.THREE) return;
+
+        let renderer;
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        } catch (_) {
+          return;
+        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(256, 256, false);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+        camera.position.set(0, 0.35, 5.4);
+        camera.lookAt(0, 0.05, 0);
+
+        // Studio soft lighting for rich 3D glossy white ceramic depth
+        scene.add(new THREE.AmbientLight(0x94a3b8, 0.72));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+        keyLight.position.set(3.5, 5.2, 4.5);
+        scene.add(keyLight);
+        const rimCyan = new THREE.PointLight(0x22d3ee, 1.3, 12);
+        rimCyan.position.set(-3.2, 1.5, 2.5);
+        scene.add(rimCyan);
+        const rimViolet = new THREE.PointLight(0xa855f7, 1.1, 12);
+        rimViolet.position.set(3.2, -0.8, 2.2);
+        scene.add(rimViolet);
+
+        // Materials matching reference image: pearlescent white shell, glossy black visor, glowing cyan-violet rings
+        const whiteMat = new THREE.MeshPhysicalMaterial({
+          color: 0xf8fafc,
+          roughness: 0.22,
+          metalness: 0.06,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.14
+        });
+        const visorMat = new THREE.MeshPhysicalMaterial({
+          color: 0x050811,
+          roughness: 0.08,
+          metalness: 0.18,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05
+        });
+        const glowCyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const glowVioletMat = new THREE.MeshBasicMaterial({ color: 0xa78bfa });
+
+        // Dynamic canvas texture for the glossy black visor with glowing cyan-to-violet curved eyes!
+        const faceCanvas = document.createElement('canvas');
+        faceCanvas.width = 256;
+        faceCanvas.height = 192;
+        const fctx = faceCanvas.getContext('2d');
+        const faceTex = new THREE.CanvasTexture(faceCanvas);
+
+        function drawFace(happy, blink, listening, speaking, t) {
+          fctx.clearRect(0, 0, 256, 192);
+          fctx.fillStyle = '#040711';
+          fctx.fillRect(0, 0, 256, 192);
+
+          // Glossy curved highlight on top-right of visor
+          const gloss = fctx.createRadialGradient(190, 42, 6, 175, 50, 75);
+          gloss.addColorStop(0, 'rgba(255,255,255,0.22)');
+          gloss.addColorStop(1, 'rgba(255,255,255,0)');
+          fctx.fillStyle = gloss;
+          fctx.fillRect(0, 0, 256, 192);
+
+          const THEMES = {
+            cyan:    { c1: '#38bdf8', c2: '#a855f7' },
+            violet:  { c1: '#c084fc', c2: '#38bdf8' },
+            emerald: { c1: '#34d399', c2: '#22d3ee' },
+            gold:    { c1: '#fbbf24', c2: '#fb923c' },
+            pink:    { c1: '#f472b6', c2: '#c084fc' }
+          };
+          const th = THEMES[state.glowTheme] || THEMES.cyan;
+          const activeMood = Date.now() < state.moodUntil ? state.mood : (state.mode === 'processing' ? 'thinking' : 'normal');
+
+          const grad = fctx.createLinearGradient(60, 60, 196, 140);
+          if (activeMood === 'alert') {
+            grad.addColorStop(0, '#fb7185');
+            grad.addColorStop(1, '#f43f5e');
+          } else if (listening) {
+            grad.addColorStop(0, '#34d399');
+            grad.addColorStop(1, '#22d3ee');
+          } else {
+            grad.addColorStop(0, th.c1);
+            grad.addColorStop(1, th.c2);
+          }
+
+          fctx.strokeStyle = grad;
+          fctx.fillStyle = grad;
+          fctx.lineWidth = 14;
+          fctx.lineCap = 'round';
+          fctx.shadowColor = activeMood === 'alert' ? '#f43f5e' : (listening ? '#34d399' : th.c1);
+          fctx.shadowBlur = 16;
+
+          if (activeMood === 'heart') {
+            [86, 170].forEach(cx => {
+              fctx.beginPath();
+              fctx.moveTo(cx, 112);
+              fctx.bezierCurveTo(cx - 24, 92, cx - 22, 68, cx, 82);
+              fctx.bezierCurveTo(cx + 22, 68, cx + 24, 92, cx, 112);
+              fctx.fill();
+            });
+          } else if (activeMood === 'thinking') {
+            for (let i = 0; i < 3; i++) {
+              const r = 8 + Math.sin(t * 6 - i * 1.1) * 4;
+              fctx.beginPath();
+              fctx.arc(88 + i * 40, 96, Math.max(4, r), 0, Math.PI * 2);
+              fctx.fill();
+            }
+          } else if (activeMood === 'wink') {
+            fctx.beginPath();
+            fctx.arc(86, 102, 22, Math.PI * 1.12, Math.PI * 1.88);
+            fctx.stroke();
+            fctx.beginPath();
+            fctx.moveTo(150, 96); fctx.lineTo(192, 96);
+            fctx.stroke();
+          } else if (activeMood === 'alert') {
+            fctx.beginPath();
+            fctx.moveTo(68, 84); fctx.lineTo(104, 102);
+            fctx.moveTo(188, 84); fctx.lineTo(152, 102);
+            fctx.stroke();
+          } else if (blink) {
+            fctx.beginPath();
+            fctx.moveTo(64, 96); fctx.lineTo(106, 96);
+            fctx.moveTo(150, 96); fctx.lineTo(192, 96);
+            fctx.stroke();
+          } else {
+            // Iconic happy curved arch eyes (matching reference 13622.jpg!)
+            const lift = happy ? -6 : Math.sin(t * 2.2) * 2;
+            const rEye = listening ? 24 : 22;
+            fctx.beginPath();
+            fctx.arc(88, 102 + lift, rEye, Math.PI * 1.12, Math.PI * 1.88);
+            fctx.stroke();
+            fctx.beginPath();
+            fctx.arc(168, 102 + lift, rEye, Math.PI * 1.12, Math.PI * 1.88);
+            fctx.stroke();
+          }
+
+          // Speaking voice waveform bar at bottom of visor
+          if (speaking) {
+            const amp = 6 + Math.abs(Math.sin(t * 11)) * 12;
+            fctx.fillRect(102, 142 - amp / 2, 52, amp);
+          }
+
+          faceTex.needsUpdate = true;
+        }
+
+        const robot = new THREE.Group();
+        scene.add(robot);
+
+        // --- BODY (Chubby cute glossy white 3D torso) ---
+        const bodyGeo = new THREE.SphereGeometry(0.68, 36, 36);
+        bodyGeo.scale(0.95, 1.02, 0.92);
+        const body = new THREE.Mesh(bodyGeo, whiteMat);
+        body.position.set(0, -0.52, 0);
+        robot.add(body);
+
+        // Glowing cyan-violet neck collar ring
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 16, 48), glowCyanMat);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.set(0, 0.07, 0);
+        robot.add(collar);
+
+        // --- HEAD GROUP (Big adorable rounded 3D head + glossy black visor + cute 3D robot dog ears) ---
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 0.72, 0);
+        robot.add(headGroup);
+
+        const headGeo = new THREE.SphereGeometry(0.84, 40, 40);
+        headGeo.scale(1.06, 0.96, 0.98);
+        const headMesh = new THREE.Mesh(headGeo, whiteMat);
+        headGroup.add(headMesh);
+
+        // Curved glossy black glass visor facing +Z (straight toward viewer!)
+        const visorGeo = new THREE.SphereGeometry(0.79, 40, 32, Math.PI * 0.18, Math.PI * 0.64, Math.PI * 0.26, Math.PI * 0.48);
+        const visorMatTex = new THREE.MeshPhysicalMaterial({
+          map: faceTex,
+          emissiveMap: faceTex,
+          emissive: new THREE.Color(0xffffff),
+          emissiveIntensity: 0.9,
+          roughness: 0.08,
+          metalness: 0.1,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04
+        });
+        const visor = new THREE.Mesh(visorGeo, visorMatTex);
+        visor.position.set(0, 0.01, 0.12);
+        headGroup.add(visor);
+
+        // Side glowing ear-pods (matching reference 13622.jpg) + cute articulated 3D floppy cyber-dog ears!
+        const leftEarGroup = new THREE.Group();
+        leftEarGroup.position.set(-0.88, 0.02, -0.02);
+        headGroup.add(leftEarGroup);
+
+        const earPodL = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 32), visorMat);
+        earPodL.rotation.z = Math.PI / 2;
+        leftEarGroup.add(earPodL);
+        const earRingL = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.035, 14, 32), glowCyanMat);
+        earRingL.rotation.y = Math.PI / 2;
+        earRingL.position.x = -0.05;
+        leftEarGroup.add(earRingL);
+        const dogFlapL = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), whiteMat);
+        dogFlapL.scale.set(0.55, 1.45, 0.85);
+        dogFlapL.position.set(-0.14, -0.22, 0.02);
+        dogFlapL.rotation.z = 0.22;
+        leftEarGroup.add(dogFlapL);
+
+        const rightEarGroup = new THREE.Group();
+        rightEarGroup.position.set(0.88, 0.02, -0.02);
+        headGroup.add(rightEarGroup);
+
+        const earPodR = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 32), visorMat);
+        earPodR.rotation.z = Math.PI / 2;
+        rightEarGroup.add(earPodR);
+        const earRingR = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.035, 14, 32), glowVioletMat);
+        earRingR.rotation.y = Math.PI / 2;
+        earRingR.position.x = 0.05;
+        rightEarGroup.add(earRingR);
+        const dogFlapR = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), whiteMat);
+        dogFlapR.scale.set(0.55, 1.45, 0.85);
+        dogFlapR.position.set(0.14, -0.22, 0.02);
+        dogFlapR.rotation.z = -0.22;
+        rightEarGroup.add(dogFlapR);
+
+        // --- ARMS (Right arm waves hello just like reference 13622.jpg!) ---
+        const armGeo = new THREE.SphereGeometry(0.22, 24, 24);
+        armGeo.scale(0.8, 1.7, 0.85);
+
+        const leftArm = new THREE.Group();
+        leftArm.position.set(-0.68, -0.34, 0.05);
+        const leftArmMesh = new THREE.Mesh(armGeo, whiteMat);
+        leftArmMesh.position.set(-0.08, -0.18, 0);
+        leftArmMesh.rotation.z = -0.32;
+        leftArm.add(leftArmMesh);
+        robot.add(leftArm);
+
+        const rightArm = new THREE.Group();
+        rightArm.position.set(0.68, -0.26, 0.08);
+        const rightArmMesh = new THREE.Mesh(armGeo, whiteMat);
+        rightArmMesh.position.set(0.18, 0.12, 0.08);
+        rightArmMesh.rotation.z = -0.88;
+        rightArm.add(rightArmMesh);
+        const cuffRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 12, 24), glowCyanMat);
+        cuffRing.position.set(0.41, 0.28, 0.14);
+        cuffRing.rotation.y = Math.PI / 2.2;
+        rightArm.add(cuffRing);
+        robot.add(rightArm);
+
+        // --- FEET WITH GLOWING CYAN STRIPS ---
+        const footGeo = new THREE.SphereGeometry(0.24, 24, 24);
+        footGeo.scale(0.95, 0.9, 1.15);
+        const footL = new THREE.Mesh(footGeo, whiteMat);
+        footL.position.set(-0.30, -1.16, 0.04);
+        robot.add(footL);
+        const toeGlowL = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.022, 10, 24), glowCyanMat);
+        toeGlowL.rotation.x = Math.PI / 2;
+        toeGlowL.position.set(-0.30, -1.24, 0.16);
+        robot.add(toeGlowL);
+
+        const footR = new THREE.Mesh(footGeo, whiteMat);
+        footR.position.set(0.30, -1.16, 0.04);
+        robot.add(footR);
+        const toeGlowR = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.022, 10, 24), glowCyanMat);
+        toeGlowR.rotation.x = Math.PI / 2;
+        toeGlowR.position.set(0.30, -1.24, 0.16);
+        robot.add(toeGlowR);
+
+        // --- CUTE WAGGING 3D ROBOT DOG TAIL ---
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, -0.78, -0.58);
+        const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.56, 20), whiteMat);
+        tailMesh.position.set(0, 0.22, -0.14);
+        tailMesh.rotation.x = -0.65;
+        tailGroup.add(tailMesh);
+        const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), glowCyanMat);
+        tailTip.position.set(0, 0.44, -0.32);
+        tailGroup.add(tailTip);
+        robot.add(tailGroup);
+
+        // Soft glowing hover shadow under feet
+        const shadowRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.35, 0.72, 40),
+          new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+        );
+        shadowRing.rotation.x = -Math.PI / 2;
+        shadowRing.position.set(0, -1.36, 0);
+        scene.add(shadowRing);
+
+        let t = 0;
+        function animate() {
+          t += 0.04;
+          const happy = Date.now() < state.petHappyUntil;
+          const listening = state.mode === 'listening';
+          const speaking = state.mode === 'speaking';
+          const blink = !happy && !listening && (Math.sin(t * 0.55) > 0.975);
+
+          drawFace(happy, blink, listening, speaking, t);
+
+          // Gentle floating & breathing
+          robot.position.y = Math.sin(t * (happy || speaking ? 3.4 : 1.5)) * (happy || speaking ? 0.07 : 0.045);
+
+          // Smooth eye/head tracking toward pointer or gentle idle sway
+          const targetRotY = state.petPointer.active ? state.petPointer.x * 0.55 : Math.sin(t * 0.7) * 0.16;
+          const targetRotX = state.petPointer.active ? state.petPointer.y * 0.28 : (listening ? -0.12 : 0.04);
+          headGroup.rotation.y += (targetRotY - headGroup.rotation.y) * 0.12;
+          headGroup.rotation.x += (targetRotX - headGroup.rotation.x) * 0.12;
+          robot.rotation.y += (targetRotY * 0.4 - robot.rotation.y) * 0.08;
+
+          // Waving arm animation (waves enthusiastically when happy or speaking!)
+          rightArm.rotation.z = Math.sin(t * (happy ? 8.5 : speaking ? 5.5 : 2.2)) * (happy ? 0.28 : 0.12);
+
+          // Wagging 3D dog tail
+          tailGroup.rotation.z = Math.sin(t * (happy ? 12 : speaking ? 7 : 3.2)) * (happy ? 0.55 : 0.25);
+
+          // Perky dog ears
+          const earLift = listening ? 0.25 : happy ? 0.18 : Math.sin(t * 1.4) * 0.05;
+          leftEarGroup.rotation.z = -earLift;
+          rightEarGroup.rotation.z = earLift;
+
+          const THEME_HEX = { cyan: [0x22d3ee, 0xa78bfa], violet: [0xc084fc, 0x6366f1], emerald: [0x34d399, 0x22d3ee], gold: [0xfbbf24, 0xf97316], pink: [0xf472b6, 0xc084fc] };
+          const [th1, th2] = THEME_HEX[state.glowTheme] || THEME_HEX.cyan;
+          const alertOn = Date.now() < state.moodUntil && state.mood === 'alert';
+          glowCyanMat.color.setHex(alertOn ? 0xf43f5e : listening ? 0x34d399 : th1);
+          glowVioletMat.color.setHex(alertOn ? 0xfb7185 : th2);
+          rimCyan.color.setHex(alertOn ? 0xf43f5e : th1);
+          shadowRing.material.color.setHex(alertOn ? 0xf43f5e : th1);
+
+          renderer.render(scene, camera);
+          requestAnimationFrame(animate);
+        }
+        animate();
+      }
+
+      // ---------- PEER-REVIEWED EVIDENCE ASSESSMENT (NO HARDCODED PERCENTAGES) ----------
+      function computePossibilities(q, snippet, sourceCount = 0) {
+        return [
+          {
+            title: 'Retrieved Peer-Reviewed Evidence',
+            badge: sourceCount > 0 ? `${sourceCount} paper(s) retrieved` : 'Unverified (0 papers)',
+            desc: snippet ? snippet.slice(0, 180) : `Query "${q}" on PubMed / Europe PMC to retrieve primary peer-reviewed literature.`,
+            url: `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(q)}`,
+            cta: 'Verify on PubMed'
+          },
+          {
+            title: 'Methodology & Controls Check',
+            badge: 'Verification Step',
+            desc: `Inspect sample size, positive/negative controls, statistical tests, and limitations in the full paper before drawing conclusions on "${q}".`,
+            url: `https://europepmc.org/search?query=${encodeURIComponent(q)}`,
+            cta: 'Open Europe PMC'
+          },
+          {
+            title: 'Uncertainty & Independent Replication',
+            badge: 'Epistemic Check',
+            desc: `Check independent replication studies and systematic reviews rather than relying on a single study or AI interpretation.`,
+            url: `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}`,
+            cta: 'Check Scholar'
+          }
+        ];
+      }
+
+      async function fetchWithTimeout(url, ms = 3000) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        try { const r = await fetch(url, { signal: ctrl.signal }); clearTimeout(t); return r; }
+        catch (e) { clearTimeout(t); throw e; }
+      }
+
+      async function scanWeb(query) {
+        const q = (query || '').trim();
+        if (!q) return;
+        state.lastQuery = q;
+        document.getElementById('searchInput').value = q;
+        document.getElementById('webStatusText').textContent = 'Scanning peer-reviewed papers...';
+        const intel = [];
+        let snippet = '';
+        // Phase 3: Prefer server-side /api/research gateway when reachable
+        if (state.gatewayHealth?.reachable) {
+          try {
+            const headers = { 'Content-Type': 'application/json' };
+            if (state.gatewayToken) headers['Authorization'] = `Bearer ${state.gatewayToken}`;
+            const sr = await fetch('/api/research', { method: 'POST', headers, body: JSON.stringify({ query: q }) });
+            if (sr.ok) {
+              const sd = await sr.json();
+              (sd.sources || []).forEach((s, idx) => {
+                if (idx === 0 && s.abstractSnippet) snippet = s.abstractSnippet;
+                intel.push({
+                  src: `${s.database} • ${s.journal} (${s.year})`,
+                  title: s.title,
+                  text: s.abstractSnippet,
+                  url: s.url,
+                  doi: s.doi || null
+                });
+              });
+              if (sd.sources?.length) {
+                sd.sources.slice(0, 3).forEach(s => {
+                  if (!state.references.some(r => r.url === s.url)) {
+                    state.references.unshift({ id: 'ref-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5), title: s.title, journal: s.journal, year: s.year, doi: s.doi, url: s.url });
+                  }
+                });
+                state.references = state.references.slice(0, 25);
+                persist();
+              }
+            }
+          } catch (_) {}
+        }
+        if (!intel.length) try {
+          const r = await fetchWithTimeout(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(q)}&format=json&pageSize=4&resultType=core`, 5000);
+          if (r.ok) {
+            const d = await r.json();
+            const list = d?.resultList?.result || [];
+            list.forEach((p, idx) => {
+              const journal = p.journalTitle || p.source || 'Europe PMC';
+              const year = p.pubYear || '';
+              const abs = (p.abstractText || '').replace(/<[^>]+>/g, '').slice(0, 260);
+              const url = p.doi ? `https://doi.org/${p.doi}` : (p.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${p.pmid}/` : `https://europepmc.org/search?query=${encodeURIComponent(q)}`);
+              if (idx === 0 && abs) snippet = abs;
+              intel.push({
+                src: `Europe PMC • ${journal}${year ? ' (' + year + ')' : ''}`,
+                title: p.title || q,
+                text: abs || `Peer-reviewed article (${p.authorString || 'Authors listed on journal page'}).`,
+                url
+              });
+            });
+          }
+        } catch (_) {}
+        if (intel.length < 2) {
+          try {
+            const cr = await fetchWithTimeout(`https://api.crossref.org/works?query=${encodeURIComponent(q)}&rows=3`, 4500);
+            if (cr.ok) {
+              const cd = await cr.json();
+              const items = cd?.message?.items || [];
+              items.forEach(it => {
+                const title = Array.isArray(it.title) ? it.title[0] : (it.title || q);
+                const journal = Array.isArray(it['container-title']) ? it['container-title'][0] : 'Crossref Journal';
+                const yr = it.published?.['date-parts']?.[0]?.[0] || '';
+                const url = it.DOI ? `https://doi.org/${it.DOI}` : (it.URL || `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}`);
+                intel.push({
+                  src: `Crossref • ${journal}${yr ? ' (' + yr + ')' : ''}`,
+                  title,
+                  text: it.DOI ? `DOI: ${it.DOI} — Open to verify methodology, sample size, and controls.` : 'Peer-reviewed publication record.',
+                  url
+                });
+              });
+            }
+          } catch (_) {}
+        }
+        if (!intel.length) {
+          intel.push({ src: 'PubMed', title: `Peer-reviewed search for "${q}"`, text: 'Tap Open to inspect peer-reviewed studies directly on PubMed.', url: `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(q)}` });
+        }
+        state.intel = intel;
+        state.poss = computePossibilities(q, snippet, intel.filter(x => x.src !== 'PubMed').length);
+        document.getElementById('webStatusText').textContent = `${intel.length} peer-reviewed source(s)`;
+        renderSearch();
+      }
+
+      // ---------- SECURE BACKEND GATEWAY CLIENT (PHASE 1) ----------
+      async function checkGatewayHealth(showToast = false) {
+        try {
+          const r = await fetchWithTimeout('/api/health', 6000);
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const d = await r.json();
+          state.gatewayHealth = {
+            checked: true,
+            reachable: true,
+            geminiConfigured: Boolean(d?.providers?.gemini?.configured),
+            openaiConfigured: Boolean(d?.providers?.openai?.configured),
+            tokenRequired: Boolean(d?.auth?.tokenRequired)
+          };
+          renderBrain();
+          if (showToast) toast('Gateway health updated');
+          return state.gatewayHealth;
+        } catch (_) {
+          state.gatewayHealth = { checked: true, reachable: false, geminiConfigured: false, openaiConfigured: false, tokenRequired: false };
+          renderBrain();
+          if (showToast) toast('Backend gateway not reachable on this host');
+          return state.gatewayHealth;
+        }
+      }
+
+      // ---------- PHASE 4: STRUCTURED MEMORY RELEVANCE RETRIEVAL ----------
+      function tokenizeText(s) {
+        return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2);
+      }
+      function retrieveRelevantMemory(query, topK = 6) {
+        const qTokens = new Set(tokenizeText(query));
+        const pool = [
+          ...(state.memories || []).map((m, i) => ({ bucket: 'knowledge', text: m.text, recency: 1 / (i + 1) })),
+          ...(state.references || []).map((r, i) => ({ bucket: 'reference', text: `${r.title} (${r.journal}, ${r.year}${r.doi ? ', DOI: ' + r.doi : ''})`, recency: 1 / (i + 1) })),
+          ...(state.tasks || []).filter(t => !t.done).map((t, i) => ({ bucket: 'task', text: t.text, recency: 1 / (i + 1) })),
+          ...(state.notes || []).map((n, i) => ({ bucket: 'note', text: n.text, recency: 1 / (i + 1) }))
+        ];
+        if (!qTokens.size) return pool.slice(0, Math.min(3, topK));
+        const scored = pool.map(item => {
+          const toks = tokenizeText(item.text);
+          let overlap = 0;
+          for (const t of toks) if (qTokens.has(t)) overlap++;
+          const score = overlap > 0 ? (overlap / Math.sqrt(toks.length + 1)) + item.recency * 0.15 : 0;
+          return { ...item, score };
+        }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+        return scored.slice(0, topK);
+      }
+
+      // ---------- PHASE 5: APPROVAL GATE & EXECUTION LOG ----------
+      let pendingApprovalResolve = null;
+      function logExecution(action, status, detail = '') {
+        state.executionLog.unshift({
+          id: 'log-' + Date.now(),
+          action,
+          status,
+          detail,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+        state.executionLog = state.executionLog.slice(0, 40);
+        persist();
+      }
+      function requestApproval(description) {
+        return new Promise((resolve) => {
+          const modal = document.getElementById('approvalModal');
+          const descEl = document.getElementById('approvalModalDesc');
+          if (!modal || !descEl) { resolve(true); return; }
+          descEl.textContent = description;
+          pendingApprovalResolve = resolve;
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+      }
+
+      async function askGeminiLive(order, imageObj = null) {
+        const toneMap = {
+          friendly: 'Warm, lively, genuine best friend. Talk naturally and casually like a real close friend chatting with you — supportive, witty, easygoing, and never robotic or stiff — while still being a sharp AI expert whenever asked.',
+          sharp: 'Calm, sharp, strategic advisor and friend. Be clear, logical, and insightful.',
+          cute: 'Cheerful, sweet, playful best friend with upbeat energy (still genuinely smart and helpful).',
+          direct: 'Ultra-concise and direct friend. Answer in 1 to 3 crisp sentences.'
+        };
+        const taughtContext = (state.trained || []).slice(0, 15).map(p => `If asked "${p.trigger}" -> "${p.answer}"`).join('; ');
+        const proj = state.biotechProject || { title: '', hypothesis: '', step: 1 };
+        const biotechPrompt = state.biotechMode ? [
+          `BIOTECHNOLOGY RESEARCH & STUDY PARTNER (ABRI): Act as an evidence-first biotechnology research partner, literature analyst, personal tutor, and critical-thinking engine.`,
+          `Only trust peer-reviewed scientific literature (PubMed, Europe PMC, NCBI, Crossref, Cochrane, Nature, Science, Springer, ScienceDirect) and standard textbooks (Molecular Biology, Microbiology, Genetics, Biochemistry, Immunology, Cell Biology, Biotechnology). Never rely on Wikipedia, random blogs, or unverified social media as scientific evidence.`,
+          `Classify scientific claims clearly as Established, Supported, Preliminary, Contested, Unsupported, or Refuted with evidence, limitations, and uncertainties. Never invent DOIs, journal names, authors, or page numbers.`,
+          `Do not stop at passive suggestions: actively execute the next feasible digital research step and state the next action clearly. Challenge weak hypotheses or missing controls honestly. When tutoring, explain simply from foundations to lab applications and ask 1 checkpoint question at a time.`,
+          `Always follow standard laboratory safety, biosafety, and institutional ethics guidelines; flag any lab work that requires trained supervision or institutional approval.`,
+          proj.title ? `Active Biotech Project: "${proj.title}" (Step ${proj.step}/15${proj.hypothesis ? ', Hypothesis/Gap: ' + proj.hypothesis : ''}).` : ''
+        ].filter(Boolean).join(' ') : '';
+        const codingPrompt = `COMPUTER SCIENCE & CREATION ON ORDER: You are also an expert in Java, Python, C, C++, JavaScript, HTML/CSS, SQL, DSA, System Design, AI/ML, and Bioinformatics coding. Whenever the user asks you to create code, scripts, study guides, project plans, or documents, produce complete, ready-to-use output immediately.`;
+        const easyTeacherPrompt = `EASY & SIMPLE TECHNIQUE TEACHER: Whenever the user asks to learn or understand any technique (biotech lab methods like PCR, Gel Electrophoresis, ELISA, Chromatography, Spectrophotometry, Cloning, Cell Culture, or any coding/stats/study technique), always teach it in super simple, friendly words with zero confusing jargon: (1) start with a 1-line real-life analogy so it clicks fast, (2) explain the steps simply (what happens and why), (3) point out key controls and common beginner mistakes, (4) give 1 real-world example, and (5) end with 1 quick, easy check question before moving on.`;
+        const sys = [
+          `You are Actleo, the user's personal AI companion.`,
+          state.masterUnlocked ? `MASTER MODE UNLOCKED: Combine multidisciplinary reasoning across biotech research, statistics & probability, coding, and everyday help. Never invent citations or claim certainty when evidence is missing.` : '',
+          `Voice & Tone: ${toneMap[state.voiceScript] || toneMap.friendly}`,
+          state.customScript ? `User's Custom Voice Script: ${state.customScript}` : '',
+          biotechPrompt,
+          codingPrompt,
+          easyTeacherPrompt,
+          `SECURITY RULE: Strictly refuse to open, access, control, or transact in any banking, UPI, payment, or restricted apps (${state.blockedApps.join(', ') || 'all banking & UPI apps'}).`,
+          `Language: ${state.lang === 'ta' ? 'Reply in natural, easy Tamil.' : state.lang === 'tn' ? 'Reply in friendly Tanglish (simple Tamil written in English letters mixed with simple English).' : 'Reply in super simple, everyday English with no hard jargon (or Tanglish if the user writes in Tanglish).'}`,
+          state.preferences.length ? `User Preferences: ${state.preferences.map(p => p.text).join('; ')}` : '',
+          state.predictMode ? `DEEP RESEARCH, STATISTICS & PROBABILITY: When forecasting outcomes, give calibrated probability ranges (Best / Expected / Worst case — never claim 100% certainty), state assumptions and key variables, and recommend the next step.` : '',
+          (() => {
+            const rel = retrieveRelevantMemory(order || '', 6);
+            return rel.length ? `Relevant Retrieved Context (by relevance, not raw dump): ${rel.map(x => `[${x.bucket}] ${x.text}`).join(' | ')}` : '';
+          })(),
+          taughtContext ? `Custom Rules (stored in memory, not model weights): ${taughtContext}` : ''
+        ].filter(Boolean).join(' ');
+
+        const history = state.feed.slice(-11, -1).map(m => ({
+          role: m.role === 'user' ? 'user' : 'model',
+          text: String(m.text || '').trim().slice(0, 600)
+        })).filter(m => m.text);
+
+        state.lastApiError = '';
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.gatewayToken) headers['Authorization'] = `Bearer ${state.gatewayToken}`;
+
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 24000);
+        try {
+          const r = await fetch('/api/ai', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              message: (order || 'Describe and explain this photo in simple words.').trim(),
+              history,
+              systemPrompt: sys,
+              image: (imageObj && imageObj.base64) ? { mime: imageObj.mime || 'image/jpeg', base64: imageObj.base64 } : null,
+              mode: state.masterUnlocked ? 'dual' : 'gemini'
+            }),
+            signal: ctrl.signal
+          });
+          clearTimeout(t);
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.ok) {
+            const errDetails = d?.providerErrors ? Object.entries(d.providerErrors).map(([k, v]) => `${k}: ${v}`).join(' | ') : '';
+            state.lastApiError = [d?.error || `HTTP ${r.status}`, errDetails].filter(Boolean).join(' — ');
+            return null;
+          }
+          const sections = [];
+          if (Array.isArray(d.warnings) && d.warnings.length) {
+            sections.push(`[Provider Notice]\n${d.warnings.join(' ')}`);
+          }
+          sections.push(String(d.reply || '').trim());
+          if (Array.isArray(d.disagreements) && d.disagreements.length) {
+            sections.push(`[Model Disagreements]\n- ${d.disagreements.join('\n- ')}`);
+          }
+          if (Array.isArray(d.uncertainties) && d.uncertainties.length) {
+            sections.push(`[Uncertainties / Missing Evidence]\n- ${d.uncertainties.join('\n- ')}`);
+          }
+          return sections.filter(Boolean).join('\n\n') || null;
+        } catch (err) {
+          clearTimeout(t);
+          state.lastApiError = err?.name === 'AbortError' ? 'Gateway request timed out' : (err?.message || 'Backend gateway unreachable');
+          return null;
+        }
+      }
+
+      // ---------- CORE COMMAND HANDLER (0ms INSTANT REPLY + SPEAK) ----------
+      function setChatVisible(show) {
+        state.chatVisible = show;
+        const drawer = document.getElementById('chatDrawer');
+        const stage = document.getElementById('stageWrapper');
+        const orb = document.getElementById('arcOrbBtn');
+        const toggleBtn = document.getElementById('toggleChatBtn');
+        if (!drawer || !stage || !orb) return;
+        if (show) {
+          drawer.classList.remove('hidden');
+          drawer.classList.add('flex');
+          stage.classList.remove('flex-1', 'justify-center');
+          stage.classList.add('shrink-0', 'pt-2', 'pb-2');
+          orb.classList.remove('w-64', 'h-64');
+          orb.classList.add('w-36', 'h-36');
+          if (toggleBtn) {
+            toggleBtn.classList.remove('hidden');
+            toggleBtn.textContent = 'Hide Chat';
+          }
+        } else {
+          drawer.classList.add('hidden');
+          drawer.classList.remove('flex');
+          stage.classList.remove('shrink-0', 'pt-2', 'pb-2');
+          stage.classList.add('flex-1', 'justify-center');
+          orb.classList.remove('w-36', 'h-36');
+          orb.classList.add('w-64', 'h-64');
+          if (toggleBtn) {
+            toggleBtn.classList.toggle('hidden', state.feed.length === 0);
+            toggleBtn.textContent = 'Show Chat';
+          }
+        }
+      }
+
+      function pushMsg(role, text, meta = {}) {
+        state.feed.push({
+          id: 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          role, text, meta,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+        if (!state.chatVisible) setChatVisible(true);
+        renderFeed();
+      }
+
+      function matchUserTaught(q) {
+        const low = q.toLowerCase();
+        for (const p of state.trained) {
+          if (p.trigger && low.includes(p.trigger.toLowerCase())) return p.answer;
+        }
+        return null;
+      }
+
+      function matchTrained(q) {
+        const taught = matchUserTaught(q);
+        if (taught) return { tag: '', text: taught };
+        const low = q.toLowerCase();
+        let best = null, bestScore = 0;
+        for (const d of PRETRAINED) {
+          const score = d.kw.reduce((acc, k) => acc + (low.includes(k) ? 1 : 0), 0);
+          if (score > bestScore) { bestScore = score; best = d; }
+        }
+        return best ? { tag: '', text: best.ans } : null;
+      }
+
+      function runTraining(fromChat) {
+        const summary = `${state.memories.length} memories • ${state.preferences.length} preferences • ${state.references.length} peer-reviewed refs • ${state.trained.length} custom rules • ${state.tasks.filter(t => !t.done).length} open tasks`;
+        const stageEl = document.getElementById('trainStageText');
+        const pctEl = document.getElementById('trainPctText');
+        if (stageEl) stageEl.textContent = summary;
+        if (pctEl) pctEl.textContent = state.masterUnlocked ? 'Dual-AI' : 'Single-AI';
+        logExecution('Context & Memory Audit', 'completed', summary);
+        renderBrain();
+        const honestMsg = `Memory audit complete (${summary}). Note: stored items are retrieved into prompt context by relevance — they do not modify AI model weights.`;
+        if (fromChat) {
+          pushMsg('jarvis', honestMsg, {});
+          speak('Memory audit complete. Stored notes and rules are retrieved by relevance into context.');
+        } else {
+          toast('Memory audit complete');
+        }
+      }
+
+      const CORE_BANKING_TERMS = [
+        'gpay', 'google pay', 'phonepe', 'phone pe', 'paytm', 'bhim', 'upi',
+        'yono', 'sbi', 'hdfc', 'icici', 'axis bank', 'kotak', 'canara bank',
+        'indian bank', 'iob', 'union bank', 'bob world', 'netbanking', 'net banking',
+        'mobile banking', 'banking app', 'bank app', 'cred', 'groww', 'zerodha',
+        'upstox', 'angel one', 'paypal', 'send money', 'transfer money', 'pay money',
+        'bank transfer', 'bank balance', 'bank account', 'atm pin', 'cvv'
+      ];
+
+      function checkRestricted(low) {
+        for (const term of CORE_BANKING_TERMS) {
+          if (low.includes(term)) return term.toUpperCase();
+        }
+        if (/\b(open|launch|use|pay|send|transfer|check|login|log in|access)\b/i.test(low) && /\b(bank|banking|wallet|payment|finance)\b/i.test(low)) {
+          return 'BANKING / PAYMENT APP';
+        }
+        for (const custom of (state.blockedApps || [])) {
+          const c = String(custom || '').trim().toLowerCase();
+          if (c && low.includes(c)) return custom;
+        }
+        return null;
+      }
+
+      function parsePhoneAction(rawText) {
+        const cleaned = state.ownerPin
+          ? rawText.replace(new RegExp(state.ownerPin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '').trim()
+          : rawText.trim();
+        const low = cleaned.toLowerCase();
+
+        // Call a phone number
+        const callM = cleaned.match(/^(?:call|dial|phone)\s+([+\d][\d\s\-()]{5,})/i);
+        if (callM) {
+          const num = callM[1].replace(/[\s\-()]/g, '');
+          return { label: `Call ${callM[1].trim()}`, url: `tel:${num}`, direct: true, spoken: `Opening phone dialer for ${callM[1].trim()}.` };
+        }
+        // Send SMS
+        const smsM = cleaned.match(/^(?:sms|text|message)\s+([+\d][\d\s\-()]{5,})(?:\s+(.+))?$/i);
+        if (smsM) {
+          const num = smsM[1].replace(/[\s\-()]/g, '');
+          const body = smsM[2] ? `?body=${encodeURIComponent(smsM[2].trim())}` : '';
+          return { label: `Text ${smsM[1].trim()}`, url: `sms:${num}${body}`, direct: true, spoken: `Opening SMS to ${smsM[1].trim()}.` };
+        }
+        // Email
+        const mailM = cleaned.match(/^(?:email|mail)\s+([\w.+-]+@[\w.-]+\.[a-z]{2,})/i);
+        if (mailM) {
+          return { label: `Email ${mailM[1]}`, url: `mailto:${mailM[1]}`, direct: true, spoken: `Opening email composer for ${mailM[1]}.` };
+        }
+        // Play on YouTube
+        const ytPlay = cleaned.match(/^(?:play|watch)\s+(.+?)(?:\s+on\s+youtube)?$/i);
+        if (ytPlay && /youtube/i.test(low)) {
+          const q = ytPlay[1].replace(/\s+on\s+youtube$/i, '').trim();
+          return { label: `YouTube: ${q}`, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, spoken: `Opening YouTube for ${q}.` };
+        }
+        // Navigate / Directions in Google Maps
+        const mapM = cleaned.match(/^(?:navigate to|directions to|take me to|route to|open maps for)\s+(.+)/i);
+        if (mapM) {
+          const dest = mapM[1].trim();
+          return { label: `Maps: ${dest}`, url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest)}`, spoken: `Opening Google Maps for ${dest}.` };
+        }
+        // Open common safe Android apps
+        const openM = low.match(/^(?:open|launch|start)\s+(.+)/i);
+        if (openM) {
+          const target = openM[1].trim();
+          const APP_MAP = [
+            { keys: ['youtube', 'yt'], name: 'YouTube', url: 'https://m.youtube.com/' },
+            { keys: ['whatsapp', 'whats app'], name: 'WhatsApp', url: 'https://api.whatsapp.com/' },
+            { keys: ['maps', 'google maps'], name: 'Google Maps', url: 'https://maps.google.com/' },
+            { keys: ['gmail', 'email', 'mail'], name: 'Gmail', url: 'https://mail.google.com/' },
+            { keys: ['instagram', 'insta'], name: 'Instagram', url: 'https://www.instagram.com/' },
+            { keys: ['spotify', 'music'], name: 'Spotify', url: 'https://open.spotify.com/' },
+            { keys: ['telegram'], name: 'Telegram', url: 'https://t.me/' },
+            { keys: ['calendar', 'google calendar'], name: 'Google Calendar', url: 'https://calendar.google.com/' },
+            { keys: ['google', 'chrome', 'browser'], name: 'Google', url: 'https://www.google.com/' },
+            { keys: ['translate', 'google translate'], name: 'Google Translate', url: 'https://translate.google.com/' },
+            { keys: ['twitter', 'x'], name: 'X', url: 'https://x.com/' }
+          ];
+          for (const app of APP_MAP) {
+            if (app.keys.some(k => target === k || target.startsWith(k + ' '))) {
+              return { label: `Open ${app.name}`, url: app.url, spoken: `Opening ${app.name}.` };
+            }
+          }
+        }
+        return null;
+      }
+
+      function executePhoneAction(action) {
+        const msg = `${action.spoken} Tap below if Android didn't switch automatically.`;
+        pushMsg('jarvis', msg, { tag: 'Phone Action', url: action.url, urlLabel: `${action.label} ↗` });
+        speak(action.spoken);
+        try {
+          if (action.direct) { window.location.href = action.url; }
+          else { window.open(action.url, '_blank', 'noopener,noreferrer'); }
+        } catch (_) {}
+      }
+
+      function setMood(mood, ms = 4500) {
+        state.mood = mood;
+        state.moodUntil = Date.now() + ms;
+      }
+
+      function renderGlowUI() {
+        document.querySelectorAll('.glow-btn').forEach(btn => {
+          const active = btn.getAttribute('data-glow') === state.glowTheme;
+          btn.className = active
+            ? 'glow-btn px-2 py-1.5 rounded-xl border border-cyan-400 bg-cyan-400/20 text-cyan-200 text-[11px] font-semibold cursor-pointer'
+            : 'glow-btn px-2 py-1.5 rounded-xl border border-sky-400/20 bg-slate-950 text-slate-300 text-[11px] font-semibold cursor-pointer';
+        });
+      }
+
+      // ---------- FOCUS TIMER WITH AUDIO CHIME ----------
+      let timerInt = null, timerRem = 0, timerPaused = false;
+      function playChime() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          const ctx = new AC();
+          [523.25, 659.25, 783.99].forEach((freq, idx) => {
+            const osc = ctx.createOscillator(), g = ctx.createGain();
+            osc.connect(g); g.connect(ctx.destination);
+            osc.type = 'sine';
+            const t0 = ctx.currentTime + idx * 0.16;
+            osc.frequency.setValueAtTime(freq, t0);
+            g.gain.setValueAtTime(0.08, t0);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
+            osc.start(t0); osc.stop(t0 + 0.36);
+          });
+        } catch (_) {}
+      }
+      function updateTimerDisplay() {
+        const m = Math.floor(timerRem / 60), s = timerRem % 60;
+        const el = document.getElementById('timerClock');
+        if (el) el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+      function stopTimer() {
+        if (timerInt) { clearInterval(timerInt); timerInt = null; }
+        timerRem = 0; timerPaused = false;
+        const b = document.getElementById('timerBanner');
+        if (b) { b.classList.add('hidden'); b.classList.remove('flex'); }
+      }
+      function startFocusTimer(seconds, label = 'Focus Timer') {
+        stopTimer();
+        timerRem = Math.max(5, Math.round(seconds));
+        timerPaused = false;
+        const b = document.getElementById('timerBanner');
+        const lbl = document.getElementById('timerLabel');
+        const pb = document.getElementById('timerPauseBtn');
+        if (lbl) lbl.textContent = label;
+        if (pb) pb.textContent = 'Pause';
+        if (b) { b.classList.remove('hidden'); b.classList.add('flex'); }
+        updateTimerDisplay();
+        timerInt = setInterval(() => {
+          if (timerPaused) return;
+          timerRem--;
+          updateTimerDisplay();
+          if (timerRem <= 0) {
+            stopTimer();
+            playChime();
+            setMood('heart', 6000);
+            const msg = state.lang === 'tn'
+              ? `${label} mudinjiduchu! Super-a finish pannita!`
+              : `${label} finished! Great job!`;
+            pushMsg('jarvis', msg, {});
+            speak(msg);
+          }
+        }, 1000);
+      }
+
+      // ---------- DAILY BRIEFING ----------
+      async function runDailyBriefing() {
+        const now = new Date();
+        const dateStr = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const openTasks = state.tasks.filter(t => !t.done);
+        let weatherStr = '';
+        try {
+          const wr = await fetchWithTimeout('https://api.open-meteo.com/v1/forecast?latitude=11.6643&longitude=78.1460&current=temperature_2m&timezone=auto', 2500);
+          if (wr.ok) {
+            const wd = await wr.json();
+            if (wd?.current?.temperature_2m !== undefined) {
+              weatherStr = ` Temperature is ${Math.round(wd.current.temperature_2m)}°C.`;
+            }
+          }
+        } catch (_) {}
+        const taskPart = openTasks.length
+          ? `You have ${openTasks.length} pending task${openTasks.length > 1 ? 's' : ''}: ${openTasks.slice(0, 3).map(t => t.text).join('; ')}.`
+          : 'Your task list is clear today.';
+        const notePart = state.notes.length ? ` You also have ${state.notes.length} saved voice note${state.notes.length > 1 ? 's' : ''}.` : '';
+        const msg = state.lang === 'tn'
+          ? `Good morning! Innaiku ${dateStr}, time ${timeStr}.${weatherStr} ${openTasks.length ? openTasks.length + ' task pending iruku.' : 'Tasks ellam clear!'} First important work-a 25 minutes focus panni start pannunga!`
+          : `Good morning! It is ${timeStr} on ${dateStr}.${weatherStr} ${taskPart}${notePart} Start with your #1 task for 25 focused minutes.`;
+        setMood('wink', 5000);
+        pushMsg('jarvis', msg, {});
+        speak(msg);
+      }
+
+      // ---------- SMART VOICE NOTES ----------
+      function renderNotes() {
+        const nl = document.getElementById('notesList');
+        if (!nl) return;
+        nl.innerHTML = '';
+        if (!state.notes.length) {
+          nl.innerHTML = '<div class="text-xs text-slate-500">No notes yet. Say "Note: ..." or type above.</div>';
+          return;
+        }
+        state.notes.forEach(n => {
+          const d = document.createElement('div');
+          d.className = 'rounded-xl bg-slate-950/75 border border-sky-400/15 px-3 py-2 flex items-start justify-between gap-2 text-xs';
+          d.innerHTML = `<div><div class="text-slate-100">${esc(n.text)}</div><div class="text-[10px] text-slate-500 mt-0.5">${esc(n.time)}</div></div><button type="button" data-del-note="${esc(n.id)}" class="text-rose-400 text-[11px] cursor-pointer shrink-0">Delete</button>`;
+          nl.appendChild(d);
+        });
+      }
+
+      async function summarizeAllNotes() {
+        if (!state.notes.length) { toast('Add a note first'); return; }
+        const joined = state.notes.map((n, i) => `${i + 1}. ${n.text}`).join('\n');
+        switchView('home');
+        if (state.gatewayHealth.reachable) {
+          setMode('processing');
+          const sum = await askGeminiLive(`Summarize these personal notes into short, simple bullet points:\n${joined}`);
+          setMode('standby');
+          if (sum) { pushMsg('jarvis', sum, {}); speak(sum); return; }
+        }
+        const localSum = 'Notes Summary:\n' + state.notes.slice(0, 6).map(n => `• ${n.text}`).join('\n');
+        pushMsg('jarvis', localSum, {});
+        speak(`Here is your summary of ${state.notes.length} notes. ` + state.notes.slice(0, 3).map(n => n.text).join('. '));
+      }
+
+      function renderSecuritySettings() {
+        const list = document.getElementById('blockedAppsList');
+        if (list) {
+          list.innerHTML = '';
+          const corePill = document.createElement('span');
+          corePill.className = 'px-2 py-0.5 rounded-full text-[10px] bg-rose-500/15 border border-rose-400/30 text-rose-200';
+          corePill.textContent = '🔒 All Banking & UPI Apps';
+          list.appendChild(corePill);
+          (state.blockedApps || []).forEach((appName) => {
+            const chip = document.createElement('span');
+            chip.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-slate-900 border border-rose-400/30 text-slate-200';
+            chip.innerHTML = `<span>${esc(appName)}</span><button type="button" data-unblock="${esc(appName)}" class="text-rose-300 hover:text-rose-200 cursor-pointer">×</button>`;
+            list.appendChild(chip);
+          });
+        }
+        const badge = document.getElementById('pinStatusBadge');
+        if (badge) {
+          badge.textContent = state.ownerPin ? 'LOCKED' : 'OFF';
+          badge.className = state.ownerPin
+            ? 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
+            : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400';
+        }
+      }
+
+      async function handleOrder(raw, src = 'TEXT') {
+        const text = raw;
+        if (!text.trim()) return;
+        const oid = `ORD-${String(state.orders.length + 1).padStart(3, '0')}`;
+        state.orders.unshift({ id: oid, text, src, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+        persist(); renderTasksAndOrders();
+
+        pushMsg('user', text, { oid });
+        const low = text.trim().toLowerCase();
+
+        // 0. Hard-Locked Banking, UPI & Restricted App Guard
+        const blockedHit = checkRestricted(low);
+        if (blockedHit) {
+          setMood('alert', 5500);
+          const r = state.lang === 'ta'
+            ? `பாதுகாப்புக்காக தடுக்கப்பட்டது: வங்கி, UPI மற்றும் கட்டுப்படுத்தப்பட்ட செயலிகளை (${blockedHit}) Actleo பயன்படுத்தாது.`
+            : state.lang === 'tn'
+              ? `Safety-kaga block panniten: banking, UPI, payment apps (${blockedHit}) Actleo use pannadhu.`
+              : `Blocked for your safety: banking, UPI, and restricted apps (${blockedHit}) cannot be controlled by Actleo.`;
+          pushMsg('jarvis', r, { tag: 'Security Blocked' });
+          speak(r);
+          return;
+        }
+
+        // Cute heart mood on warm/praise words
+        if (/\b(love you|thank you|thanks|awesome|good boy|good job|cute|super|mass|semma)\b/i.test(low)) {
+          setMood('heart', 5500);
+          playPetChirp('dog');
+        }
+
+        // 0.2 Photo Vision
+        if (state.pendingImage) {
+          const imgObj = state.pendingImage;
+          state.pendingImage = null;
+          const bar = document.getElementById('imgPreviewBar');
+          if (bar) { bar.classList.add('hidden'); bar.classList.remove('flex'); }
+          if (!state.apiKey) {
+            const r = 'Photo received! Paste your free Gemini API key in the Brain tab so Actleo can see and explain photos.';
+            pushMsg('jarvis', r, {}); speak(r); return;
+          }
+          setMode('processing');
+          const visionReply = await askGeminiLive(text, imgObj);
+          setMode('standby');
+          const finalReply = visionReply || 'I could not read that photo right now. Please try again with a clear photo.';
+          pushMsg('jarvis', finalReply, {});
+          speak(finalReply);
+          return;
+        }
+
+        // 0.3 Voice Focus Timer
+        const tMatch = low.match(/(?:start|set)\s+(?:a\s+)?(?:focus\s+|study\s+)?timer(?:\s+for)?\s+(\d+)\s*(sec|second|seconds|min|minute|minutes|hr|hour|hours)/i)
+          || low.match(/timer\s+(\d+)\s*(sec|second|seconds|min|minute|minutes|hr|hour|hours)/i);
+        if (tMatch) {
+          const n = parseInt(tMatch[1], 10);
+          const unit = tMatch[2].toLowerCase();
+          const secs = unit.startsWith('h') ? n * 3600 : unit.startsWith('m') ? n * 60 : n;
+          startFocusTimer(secs, `${n} ${unit} Timer`);
+          const r = state.lang === 'tn'
+            ? `${n} ${unit} timer start panniten! Time mudinjadhum solren.`
+            : `Started your ${n} ${unit} timer. I will chime when time is up.`;
+          pushMsg('jarvis', r, {}); speak(r); return;
+        }
+
+        // 0.4 Daily Briefing
+        if (/^(good morning|daily briefing|brief me|morning briefing)/i.test(low)) {
+          await runDailyBriefing();
+          return;
+        }
+
+        // 0.45 Voice Notes
+        if (/^(?:take a note|save note|note:)/i.test(low)) {
+          const body = text.replace(/^(?:take a note|save note|note:)\s*/i, '').trim();
+          if (body) {
+            state.notes.unshift({ id: 'n-' + Date.now(), text: body, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+            persist(); renderNotes();
+            const r = state.lang === 'tn' ? `Note save panniten: "${body}".` : `Saved to your notes: "${body}".`;
+            pushMsg('jarvis', r, {}); speak(r); return;
+          }
+        }
+        if (/^(summarize notes|summarize my notes)/i.test(low)) {
+          await summarizeAllNotes();
+          return;
+        }
+
+        // 0.5 Safe Voice Phone Action Launcher (with optional Owner PIN check)
+        const phoneAction = parsePhoneAction(text);
+        if (phoneAction) {
+          if (state.ownerPin && !low.includes(state.ownerPin.toLowerCase())) {
+            state.pendingAction = phoneAction;
+            const pm = document.getElementById('pinModal');
+            const desc = document.getElementById('pinModalDesc');
+            const inp = document.getElementById('pinVerifyInput');
+            if (desc) desc.textContent = `Enter your Owner PIN to run: ${phoneAction.label}`;
+            if (inp) inp.value = '';
+            if (pm) { pm.classList.remove('hidden'); pm.classList.add('flex'); }
+            const r = `Owner PIN required before running "${phoneAction.label}".`;
+            pushMsg('jarvis', r, { tag: 'PIN Required' });
+            speak('Please enter your owner PIN to continue.');
+            return;
+          }
+          executePhoneAction(phoneAction);
+          return;
+        }
+
+        // 1. Training
+        if (/^(run training|train brain|train actleo|train ai)/i.test(low)) { runTraining(true); return; }
+
+        // 2. Teach inline ("Train: X => Y")
+        if (/^(train|teach)\s*:/i.test(low) && text.includes('=>')) {
+          const [tr, ...rest] = text.replace(/^(train|teach)\s*:/i, '').split('=>');
+          const trig = tr.trim(), ans = rest.join('=>').trim();
+          if (trig && ans) {
+            state.trained.unshift({ id: 'tp-' + Date.now(), trigger: trig, answer: ans });
+            persist(); renderBrain();
+            const r = `Learned! Whenever you ask about "${trig}", I'll use your trained response.`;
+            pushMsg('jarvis', r, { tag: 'Learned' }); speak(r); return;
+          }
+        }
+
+        // 3. Remember memory
+        if (/^(remember|memorize)\s+/i.test(low)) {
+          const mem = text.replace(/^(remember that|remember|memorize)\s+/i, '').trim();
+          state.memories.unshift({ id: 'm-' + Date.now(), text: mem });
+          persist(); renderBrain();
+          const r = `Saved to long-term memory: "${mem}".`;
+          pushMsg('jarvis', r, { tag: 'Memory' }); speak(r); return;
+        }
+
+        // 4. Add task
+        if (/^(add task|remind me|task:)/i.test(low)) {
+          const t = text.replace(/^(add task|remind me to|remind me|task:)\s*/i, '').trim();
+          state.tasks.unshift({ id: 't-' + Date.now(), text: t, done: false });
+          persist(); renderTasksAndOrders();
+          const r = `Added to your task list: "${t}".`;
+          pushMsg('jarvis', r, { tag: 'Task Added' }); speak(r); return;
+        }
+
+        // 5. Time / Math
+        if (/\b(what time|current time|today'?s date)\b/i.test(low)) {
+          const r = `It's ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} on ${new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}.`;
+          pushMsg('jarvis', r, { tag: 'Time' }); speak(r); return;
+        }
+        const mCand = low.replace(/^(calculate|solve|what is)\s+/i, '').trim();
+        if (/^[\d\s()+\-*/.^%]+$/.test(mCand) && /[+\-*/^%]/.test(mCand)) {
+          try {
+            const v = Function('"use strict"; return (' + mCand.replace(/\^/g, '**').replace(/(\d+)%/g, '($1/100)') + ');')();
+            if (typeof v === 'number' && Number.isFinite(v)) {
+              const r = `${mCand} = ${Number.isInteger(v) ? v : Number(v.toFixed(4))}`;
+              pushMsg('jarvis', r, { tag: 'Math' }); speak(`The result is ${r}.`); return;
+            }
+          } catch (_) {}
+        }
+
+        // 6. User-taught custom Q&A (always respected)
+        const userHit = matchUserTaught(text);
+        if (userHit) {
+          pushMsg('jarvis', userHit, {});
+          speak(userHit);
+          return;
+        }
+
+        // 7. Always-Online Live Gemini Brain (speaks like a real friend — never silently drops to offline!)
+        if (state.gatewayHealth.reachable && !/^search\s+/i.test(low)) {
+          setMode('processing');
+          const live = await askGeminiLive(text);
+          setMode('standby');
+          if (live) {
+            pushMsg('jarvis', live, { tag: 'Gemini Live' });
+            speak(live);
+            return;
+          }
+          const offlineWarn = !navigator.onLine
+            ? (state.lang === 'tn' ? 'Hey macha, internet off-la irukku! Net on pannitu kelu, naan online-la pesuren.' : 'Hey, your internet looks offline right now. Turn on internet and ask me again — I stay online for you!')
+            : (state.lang === 'tn'
+                ? `Hey, Gemini connect aagala (${state.lastApiError || 'check API key'}). Brain tab-la Test button tap panni check pannu!`
+                : `Hey, Gemini could not connect (${state.lastApiError || 'check API key'}). Open the Brain tab and tap Test to check your key.`);
+          pushMsg('jarvis', offlineWarn, {});
+          speak(offlineWarn);
+          return;
+        }
+
+        // 8. Offline-only fallbacks (only when no Gemini API key is connected yet)
+        if (/^(verify|fact check|is it true)/i.test(low)) {
+          const wrong = /\b(100%|guaranteed|zero risk|always predicts)\b/i.test(low);
+          const verdict = wrong ? 'WRONG' : 'UNCERTAIN';
+          const r = wrong
+            ? 'VERDICT: WRONG. No system can guarantee 100% accuracy or zero risk in complex real-world environments. Use evidence-based probability ranges instead.'
+            : 'VERDICT: UNCERTAIN. Connect your Gemini key in Brain for full live AI analysis, or check the Search tab.';
+          pushMsg('jarvis', r, { tag: `Truth: ${verdict}` }); speak(r);
+          scanWeb(text.replace(/^(verify|fact check|is it true)\s*:?\s*/i, ''));
+          return;
+        }
+
+        if (/^(solve|plan|roadmap)/i.test(low)) {
+          const topic = text.replace(/^(solve|plan|roadmap)\s*:?\s*/i, '').trim() || text;
+          const r = `Structured Plan for "${topic}":\n1. Define exact success metric and constraints.\n2. Challenge hidden cost or time assumptions.\n3. Compare Lean MVP vs. Full Architecture.\n4. Execute Phase 1 (7-day validation sprint), measure results, and iterate.`;
+          pushMsg('jarvis', r, { tag: '10-Step Solver' });
+          speak(`Structured plan ready for ${topic}. Start with a seven-day validation sprint to test your core assumption.`);
+          return;
+        }
+
+        if (state.lang === 'ta' && /^(hi|hello|vanakkam|வணக்கம்)/i.test(low)) {
+          const r = 'வணக்கம் நண்பா! நான் Actleo. எப்படி இருக்கீங்க?';
+          pushMsg('jarvis', r, {}); speak(r); return;
+        }
+
+        if (/^(hi|hello|hey|how are you|good morning|good evening|good night)$/i.test(low)) {
+          const greets = {
+            friendly: "Hey friend! I'm Actleo. Connect your Gemini key in Brain so we can chat live online anytime!",
+            sharp: "Actleo ready. What are we working on?",
+            cute: "Hi there! Actleo is here and happy to help! What's up?",
+            direct: "Actleo here. How can I help?"
+          };
+          const r = greets[state.voiceScript] || greets.friendly;
+          pushMsg('jarvis', r, {}); speak(r); return;
+        }
+
+        // 11. Trained Domain Knowledge
+        if (!/^search\s+/i.test(low)) {
+          const hit = matchTrained(text);
+          if (hit) {
+            pushMsg('jarvis', hit.text, { tag: hit.tag });
+            speak(hit.text);
+            return;
+          }
+        }
+
+        // 12. Default Instant Web Search & Possibilities
+        const q = text.replace(/^(search for|search|find|google)\s+/i, '').trim() || text;
+        state.poss = computePossibilities(q, '');
+        renderSearch();
+        const r = `Scanning live web sources and ranked possibilities for "${q}". Tap Search below or open Google directly.`;
+        pushMsg('jarvis', r, { tag: 'Web Search', url: `https://www.google.com/search?q=${encodeURIComponent(q)}`, urlLabel: 'Open Google ↗' });
+        speak(r);
+        scanWeb(q);
+      }
+
+      // ---------- RENDERERS ----------
+      function renderFeed() {
+        const el = document.getElementById('chatFeed');
+        el.innerHTML = '';
+        state.feed.forEach(m => {
+          const wrap = document.createElement('div');
+          if (m.role === 'user') {
+            wrap.className = 'flex justify-end';
+            wrap.innerHTML = `<div class="max-w-[85%] rounded-2xl rounded-br-sm bg-cyan-400 text-slate-950 px-3.5 py-2.5 text-sm font-medium shadow-md">${esc(m.text)}</div>`;
+          } else {
+            wrap.className = 'flex justify-start';
+            wrap.innerHTML = `
+              <div class="max-w-[90%] rounded-2xl rounded-bl-sm glass px-3.5 py-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-[10px] font-semibold tracking-wide ${m.meta.tag === 'Security Blocked' ? 'text-rose-300' : 'text-cyan-300'}">${esc(m.meta.tag === 'Security Blocked' ? '🔒 Security Blocked' : 'Actleo')}</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" data-copy-msg="${esc(m.id)}" title="Copy" class="cpy-btn text-[11px] text-slate-300 hover:text-cyan-300 cursor-pointer">📋</button>
+                    <button type="button" data-dl-msg="${esc(m.id)}" title="Download" class="dl-btn text-[11px] text-slate-300 hover:text-emerald-300 cursor-pointer">⬇</button>
+                    <button type="button" data-speak="${esc(m.id)}" title="Speak" class="spk-btn text-[11px] text-cyan-300 hover:text-white cursor-pointer">🔊</button>
+                    <span class="text-[10px] text-slate-500">${esc(m.time)}</span>
+                  </div>
+                </div>
+                <p class="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap">${esc(m.text)}</p>
+                ${m.meta.url ? `<a href="${esc(m.meta.url)}" target="_blank" rel="noopener noreferrer" class="inline-block text-xs text-cyan-300 underline pt-0.5">${esc(m.meta.urlLabel || 'Open ↗')}</a>` : ''}
+              </div>`;
+          }
+          el.appendChild(wrap);
+        });
+        el.scrollTop = el.scrollHeight;
+      }
+
+      function renderBrain() {
+        const gh = state.gatewayHealth || {};
+        const anyConfigured = Boolean(gh.reachable && (gh.geminiConfigured || gh.openaiConfigured));
+        const dot = document.getElementById('headerDot');
+        if (dot) dot.className = anyConfigured
+          ? 'w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_12px_#34d399]'
+          : 'w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_12px_#22d3ee]';
+        const sub = document.getElementById('headerSubtitle');
+        if (sub) sub.textContent = anyConfigured ? 'Secure Gateway' : 'Local Mode';
+        const mb = document.getElementById('masterBadge');
+        const mBtn = document.getElementById('masterUnlockBtn');
+        if (mb) mb.classList.toggle('hidden', !state.masterUnlocked);
+        if (mBtn) {
+          mBtn.textContent = state.masterUnlocked ? 'Dual-AI: ON' : 'Dual-AI: OFF';
+          mBtn.className = state.masterUnlocked
+            ? 'px-3 py-1.5 rounded-xl bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 font-semibold text-xs hover:bg-cyan-400/30 cursor-pointer'
+            : 'px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-semibold text-xs hover:border-cyan-300 cursor-pointer';
+        }
+        const pill = document.getElementById('llmStatusPill');
+        if (pill) {
+          pill.textContent = !gh.checked ? 'Checking...' : (anyConfigured ? 'Gateway Ready' : (gh.reachable ? 'Secrets Missing' : 'Offline / Static'));
+          pill.className = anyConfigured ? 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300' : 'text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300';
+        }
+        const gPill = document.getElementById('geminiHealthPill');
+        if (gPill) {
+          gPill.textContent = !gh.checked ? 'Checking' : (gh.geminiConfigured ? 'Configured' : 'Not Set');
+          gPill.className = gh.geminiConfigured ? 'text-[11px] font-semibold text-emerald-300' : 'text-[11px] font-semibold text-slate-400';
+        }
+        const oPill = document.getElementById('openaiStatusPill');
+        if (oPill) {
+          oPill.textContent = !gh.checked ? 'Checking' : (gh.openaiConfigured ? 'Configured' : 'Not Set');
+          oPill.className = gh.openaiConfigured ? 'text-[11px] font-semibold text-indigo-300' : 'text-[11px] font-semibold text-slate-400';
+        }
+        const tInp = document.getElementById('gatewayTokenInput');
+        if (tInp && state.gatewayToken && document.activeElement !== tInp) tInp.value = state.gatewayToken;
+        const bBtn = document.getElementById('biotechModeBtn');
+        if (bBtn) {
+          bBtn.textContent = state.biotechMode ? 'ON' : 'OFF';
+          bBtn.className = state.biotechMode
+            ? 'px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-semibold cursor-pointer'
+            : 'px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-400 text-xs font-semibold cursor-pointer';
+        }
+        document.getElementById('trainMetaText').textContent = `${state.trained.length} custom rules • ${state.references.length} saved papers (retrieved by relevance; weights unchanged)`;
+        document.getElementById('trainPctText').textContent = state.masterUnlocked ? 'Dual-AI' : 'Single-AI';
+        document.getElementById('memCountText').textContent = `${state.memories.length} stored`;
+
+        const tl = document.getElementById('trainedList');
+        tl.innerHTML = '';
+        state.trained.forEach(p => {
+          const d = document.createElement('div');
+          d.className = 'rounded-xl bg-slate-950/75 border border-sky-400/15 px-3 py-2 flex items-center justify-between gap-2 text-xs';
+          d.innerHTML = `<div><span class="text-cyan-300 font-medium">${esc(p.trigger)}:</span> <span class="text-slate-200">${esc(p.answer)}</span></div><button type="button" data-del-tr="${esc(p.id)}" class="del-tr text-rose-400 text-[11px] cursor-pointer">Delete</button>`;
+          tl.appendChild(d);
+        });
+
+        const pBtn = document.getElementById('predictModeBtn');
+        if (pBtn) {
+          pBtn.textContent = state.predictMode ? 'ON' : 'OFF';
+          pBtn.className = state.predictMode
+            ? 'px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-semibold cursor-pointer'
+            : 'px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-400 text-xs font-semibold cursor-pointer';
+        }
+        const pl = document.getElementById('prefList');
+        if (pl) {
+          pl.innerHTML = '';
+          if (!state.preferences.length) {
+            pl.innerHTML = '<span class="text-[11px] text-slate-500">No preferences saved yet — add your study, budget, or research preferences above.</span>';
+          } else {
+            state.preferences.forEach(pr => {
+              const chip = document.createElement('span');
+              chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-500/15 border border-violet-400/30 text-[11px] text-violet-200';
+              chip.innerHTML = `<span>${esc(pr.text)}</span><button type="button" data-del-pref="${esc(pr.id)}" class="del-pref text-rose-300 hover:text-rose-200 cursor-pointer">×</button>`;
+              pl.appendChild(chip);
+            });
+          }
+        }
+
+        const ml = document.getElementById('memoryList');
+        ml.innerHTML = '';
+        state.memories.forEach(m => {
+          const d = document.createElement('div');
+          d.className = 'rounded-xl bg-slate-950/75 border border-sky-400/15 px-3 py-2 flex items-center justify-between gap-2 text-xs';
+          d.innerHTML = `<span class="text-slate-200">${esc(m.text)}</span><button type="button" data-del-mem="${esc(m.id)}" class="del-mem text-rose-400 text-[11px] cursor-pointer">Delete</button>`;
+          ml.appendChild(d);
+        });
+      }
+
+      function renderSearch() {
+        const pl = document.getElementById('possList');
+        pl.innerHTML = '';
+        state.poss.forEach((p, i) => {
+          const c = document.createElement('div');
+          c.className = 'glass rounded-2xl p-3.5 space-y-2';
+          c.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-semibold text-white">${i + 1}. ${esc(p.title)}</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200">${esc(p.badge || 'Check')}</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">${esc(p.desc)}</p>
+            <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="inline-block text-xs text-cyan-300 font-medium hover:underline">${esc(p.cta)} ↗</a>`;
+          pl.appendChild(c);
+        });
+
+        const il = document.getElementById('webIntelList');
+        il.innerHTML = '';
+        state.intel.forEach(item => {
+          const c = document.createElement('div');
+          c.className = 'glass rounded-2xl p-3.5 space-y-1';
+          c.innerHTML = `
+            <div class="flex items-center justify-between text-[11px]"><span class="text-cyan-300 font-medium">${esc(item.src)}</span><a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" class="text-slate-300 hover:text-cyan-300">Open ↗</a></div>
+            <div class="text-sm font-medium text-white">${esc(item.title)}</div>
+            <p class="text-xs text-slate-300 leading-relaxed">${esc(item.text)}</p>`;
+          il.appendChild(c);
+        });
+      }
+
+      function renderPlatforms() {
+        const g = document.getElementById('platformsGrid');
+        g.innerHTML = '';
+        state.platforms.forEach(p => {
+          const c = document.createElement('div');
+          c.className = 'glass rounded-2xl p-4 flex flex-col justify-between gap-3';
+          c.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-white">${esc(p.name)}</span>
+                <span class="w-2 h-2 rounded-full ${p.on ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">${esc(p.desc)}</p>
+            </div>
+            <button type="button" data-open-p="${esc(p.id)}" class="open-p w-full py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-xs font-medium hover:bg-cyan-500/25 cursor-pointer">Launch ↗</button>`;
+          g.appendChild(c);
+        });
+      }
+
+      function renderTasksAndOrders() {
+        const bp = state.biotechProject || { title: '', hypothesis: '', step: 1 };
+        const bt = document.getElementById('biotechTitleInput');
+        const bh = document.getElementById('biotechHypInput');
+        const bs = document.getElementById('biotechStepSelect');
+        const bb = document.getElementById('biotechStepBadge');
+        if (bt && document.activeElement !== bt) bt.value = bp.title || '';
+        if (bh && document.activeElement !== bh) bh.value = bp.hypothesis || '';
+        if (bs) bs.value = String(bp.step || 1);
+        if (bb) bb.textContent = `Step ${bp.step || 1}/15`;
+
+        const tl = document.getElementById('tasksList');
+        tl.innerHTML = '';
+        state.tasks.forEach(t => {
+          const r = document.createElement('div');
+          r.className = 'rounded-xl bg-slate-950/75 border border-sky-400/15 px-3 py-2 flex items-center justify-between gap-2';
+          r.innerHTML = `<label class="flex items-center gap-2.5 flex-1 cursor-pointer"><input type="checkbox" data-chk-t="${esc(t.id)}" class="chk-t accent-emerald-400 w-4 h-4" ${t.done ? 'checked' : ''} /><span class="text-xs ${t.done ? 'line-through text-slate-500' : 'text-slate-100'}">${esc(t.text)}</span></label><button type="button" data-del-t="${esc(t.id)}" class="del-t text-[11px] text-rose-400 cursor-pointer">Del</button>`;
+          tl.appendChild(r);
+        });
+
+        document.getElementById('orderCountPill').textContent = `${state.orders.length} orders`;
+        const ol = document.getElementById('ordersList');
+        ol.innerHTML = '';
+        if (!state.orders.length) {
+          ol.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">No orders logged yet.</p>';
+        } else {
+          state.orders.slice(0, 20).forEach(o => {
+            const r = document.createElement('div');
+            r.className = 'rounded-xl bg-slate-950/75 border border-amber-400/20 px-3 py-2 text-xs space-y-0.5';
+            r.innerHTML = `<div class="flex justify-between text-[10px] text-amber-300"><span>${esc(o.id)} • ${esc(o.src)}</span><span class="text-slate-500">${esc(o.time)}</span></div><div class="text-slate-100">"${esc(o.text)}"</div>`;
+            ol.appendChild(r);
+          });
+        }
+      }
+
+      function switchView(v) {
+        state.view = v;
+        document.querySelectorAll('.app-view').forEach(el => {
+          const active = el.id === `view-${v}`;
+          el.classList.toggle('hidden', !active);
+          if (v === 'home') el.classList.toggle('flex', active);
+        });
+        document.querySelectorAll('.nav-item').forEach(btn => btn.classList.toggle('active', btn.dataset.view === v));
+      }
+
+      function syncControls() {
+        document.getElementById('langToggleLabel').textContent = state.lang === 'ta' ? 'தமிழ்' : state.lang === 'tn' ? 'TN' : 'EN';
+        document.getElementById('voiceToggleBtn').style.opacity = state.voiceOn ? '1' : '0.45';
+        document.getElementById('lockSwitchBtn').textContent = state.lock ? 'LOCKED' : 'UNLOCKED';
+        document.getElementById('headerSubtitle').textContent = state.lock ? 'Ready • No-Overwrite Locked' : 'Ready • Lock Off';
+        document.getElementById('rateRange').value = state.rate;
+        document.getElementById('rateVal').textContent = `${state.rate}x`;
+        document.getElementById('pitchRange').value = state.pitch;
+        document.getElementById('pitchVal').textContent = `${state.pitch}`;
+      }
+
+      function bind() {
+        document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+        const petStage = document.getElementById('arcOrbBtn');
+        const petReact = () => {
+          state.petHappyUntil = Date.now() + 2400;
+          playPetChirp('dog');
+          const sub = document.getElementById('orbStatusSub');
+          if (sub) sub.textContent = 'Actleo is waving & ready for your order!';
+        };
+        petStage.addEventListener('click', petReact);
+        petStage.addEventListener('pointermove', (e) => {
+          const r = petStage.getBoundingClientRect();
+          state.petPointer = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2, active: true };
+          if (e.buttons === 1) state.petHappyUntil = Date.now() + 1200;
+        });
+        petStage.addEventListener('pointerleave', () => { state.petPointer.active = false; });
+        document.getElementById('petTalkBtn').addEventListener('click', toggleMic);
+        document.getElementById('micInputBtn').addEventListener('click', toggleMic);
+        document.getElementById('stopSpeechBtn').addEventListener('click', stopSpeak);
+
+        document.getElementById('chatForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('chatInput');
+          const val = inp.value.trim();
+          if (!val && !state.pendingImage) return;
+          inp.value = '';
+          handleOrder(val || 'Explain what is in this photo in simple words', state.pendingImage ? 'VISION' : 'TEXT');
+        });
+
+        document.getElementById('toggleChatBtn').addEventListener('click', () => {
+          setChatVisible(!state.chatVisible);
+        });
+
+        document.getElementById('chatFeed').addEventListener('click', (e) => {
+          const cpy = e.target.closest('.cpy-btn');
+          if (cpy) {
+            const m = state.feed.find(x => x.id === cpy.dataset.copyMsg);
+            if (m) copyStr(m.text);
+            return;
+          }
+          const dl = e.target.closest('.dl-btn');
+          if (dl) {
+            const m = state.feed.find(x => x.id === dl.dataset.dlMsg);
+            if (m) {
+              const blob = new Blob([m.text], { type: 'text/plain;charset=utf-8' });
+              const u = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = u;
+              a.download = `actleo_output_${Date.now()}.txt`;
+              a.click();
+              URL.revokeObjectURL(u);
+              toast('Downloaded file');
+            }
+            return;
+          }
+          const b = e.target.closest('.spk-btn');
+          if (!b) return;
+          const m = state.feed.find(x => x.id === b.dataset.speak);
+          if (m) { const prev = state.voiceOn; state.voiceOn = true; speak(m.text); state.voiceOn = prev; }
+        });
+
+        document.getElementById('langToggleBtn').addEventListener('click', () => {
+          const order = ['en', 'tn', 'ta'];
+          state.lang = order[(order.indexOf(state.lang) + 1) % order.length];
+          persist(); syncControls();
+          const names = { en: 'Simple English', tn: 'Tanglish (TN)', ta: 'Tamil (தமிழ்)' };
+          toast(`Language: ${names[state.lang]}`);
+        });
+
+        document.getElementById('voiceToggleBtn').addEventListener('click', () => {
+          state.voiceOn = !state.voiceOn;
+          if (!state.voiceOn) stopSpeak();
+          persist(); syncControls();
+          toast(state.voiceOn ? 'Voice output ON' : 'Voice output muted');
+        });
+
+        document.getElementById('installAppBtn').addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          document.getElementById('installAppBtn').classList.add('hidden');
+        });
+
+        // Settings modal
+        const sm = document.getElementById('settingsModal');
+        const closeSm = () => { sm.classList.add('hidden'); sm.classList.remove('flex'); };
+        document.getElementById('openSettingsBtn').addEventListener('click', () => { loadVoices(); syncControls(); renderVoiceStyleUI(); renderGlowUI(); renderSecuritySettings(); sm.classList.remove('hidden'); sm.classList.add('flex'); });
+        document.querySelectorAll('.vstyle-btn').forEach(btn => {
+          btn.addEventListener('click', () => applyVoicePreset(btn.getAttribute('data-vstyle'), true));
+        });
+        document.querySelectorAll('.glow-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.glowTheme = btn.getAttribute('data-glow');
+            persist(); renderGlowUI(); setMood('wink', 2500); toast(`Glow: ${state.glowTheme}`);
+          });
+        });
+
+        // Hands-Free continuous conversation toggle
+        const hfBtn = document.getElementById('handsFreeBtn');
+        hfBtn.addEventListener('click', () => {
+          state.handsFree = !state.handsFree;
+          hfBtn.textContent = state.handsFree ? 'Hands-Free: On' : 'Hands-Free: Off';
+          hfBtn.className = state.handsFree
+            ? 'px-3.5 py-2.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-semibold transition cursor-pointer'
+            : 'px-3.5 py-2.5 rounded-full glass text-xs font-medium text-sky-200 hover:border-cyan-400/50 transition cursor-pointer';
+          if (state.handsFree) { toast('Hands-Free voice chat ON'); if (!listening) toggleMic(); }
+          else { toast('Hands-Free OFF'); }
+        });
+
+        // Camera / Photo Vision
+        const camInput = document.getElementById('cameraInput');
+        document.getElementById('cameraBtn').addEventListener('click', () => camInput.click());
+        document.getElementById('clearImgBtn').addEventListener('click', () => {
+          state.pendingImage = null;
+          const bar = document.getElementById('imgPreviewBar');
+          if (bar) { bar.classList.add('hidden'); bar.classList.remove('flex'); }
+        });
+        camInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const maxD = 1024;
+              const scale = Math.min(1, maxD / Math.max(img.width, img.height));
+              const c = document.createElement('canvas');
+              c.width = Math.round(img.width * scale);
+              c.height = Math.round(img.height * scale);
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              const dataUrl = c.toDataURL('image/jpeg', 0.82);
+              state.pendingImage = { mime: 'image/jpeg', base64: dataUrl.split(',')[1], dataUrl };
+              const thumb = document.getElementById('imgPreviewThumb');
+              const bar = document.getElementById('imgPreviewBar');
+              if (thumb) thumb.src = dataUrl;
+              if (bar) { bar.classList.remove('hidden'); bar.classList.add('flex'); }
+              document.getElementById('chatInput').focus();
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+          camInput.value = '';
+        });
+
+        // Timer banner & quick buttons
+        document.getElementById('timerPauseBtn').addEventListener('click', () => {
+          timerPaused = !timerPaused;
+          document.getElementById('timerPauseBtn').textContent = timerPaused ? 'Resume' : 'Pause';
+        });
+        document.getElementById('timerStopBtn').addEventListener('click', () => { stopTimer(); toast('Timer stopped'); });
+        document.querySelectorAll('.quick-timer-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const m = parseInt(btn.getAttribute('data-timer-min'), 10);
+            startFocusTimer(m * 60, `${m}m Focus`);
+            toast(`Started ${m}-minute timer`);
+          });
+        });
+        document.getElementById('runBriefingBtn').addEventListener('click', () => { switchView('home'); runDailyBriefing(); });
+
+        // Smart Voice Notes
+        document.getElementById('noteForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('noteInput');
+          const v = inp.value.trim(); if (!v) return;
+          state.notes.unshift({ id: 'n-' + Date.now(), text: v, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+          inp.value = ''; persist(); renderNotes(); toast('Note saved');
+        });
+        document.getElementById('notesList').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-del-note]'); if (!b) return;
+          state.notes = state.notes.filter(x => x.id !== b.getAttribute('data-del-note'));
+          persist(); renderNotes();
+        });
+        document.getElementById('summarizeNotesBtn').addEventListener('click', summarizeAllNotes);
+        document.getElementById('voiceScriptSelect').addEventListener('change', (e) => {
+          state.voiceScript = e.target.value; persist(); toast('Voice script updated');
+        });
+        document.getElementById('customScriptInput').addEventListener('input', (e) => {
+          state.customScript = e.target.value; persist();
+        });
+
+        // Banking & Custom Restricted Apps Guard
+        document.getElementById('blockAppForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('blockAppInput');
+          const val = inp.value.trim();
+          if (!val) return;
+          if (!state.blockedApps.some(x => x.toLowerCase() === val.toLowerCase())) {
+            state.blockedApps.push(val);
+            persist(); renderSecuritySettings(); toast(`Blocked "${val}"`);
+          }
+          inp.value = '';
+        });
+        document.getElementById('blockedAppsList').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-unblock]');
+          if (!btn) return;
+          const target = btn.getAttribute('data-unblock');
+          state.blockedApps = state.blockedApps.filter(x => x !== target);
+          persist(); renderSecuritySettings(); toast(`Removed "${target}"`);
+        });
+
+        // Owner PIN Lock
+        document.getElementById('ownerPinForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('ownerPinInput');
+          const val = inp.value.trim();
+          if (!val) return;
+          state.ownerPin = val;
+          inp.value = '';
+          persist(); renderSecuritySettings(); toast('Owner PIN Lock enabled');
+        });
+        document.getElementById('clearPinBtn').addEventListener('click', () => {
+          state.ownerPin = '';
+          persist(); renderSecuritySettings(); toast('Owner PIN Lock turned off');
+        });
+
+        // Owner PIN Verification Modal
+        const pm = document.getElementById('pinModal');
+        const closePm = () => { pm.classList.add('hidden'); pm.classList.remove('flex'); state.pendingAction = null; };
+        document.getElementById('closePinModalBtn').addEventListener('click', closePm);
+        document.getElementById('cancelPinModalBtn').addEventListener('click', closePm);
+        document.getElementById('pinVerifyForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const entered = document.getElementById('pinVerifyInput').value.trim();
+          if (entered.toLowerCase() === state.ownerPin.toLowerCase()) {
+            const act = state.pendingAction;
+            closePm();
+            if (act) executePhoneAction(act);
+          } else {
+            toast('Incorrect Owner PIN');
+            speak('Incorrect owner PIN. Action cancelled.');
+          }
+        });
+        document.getElementById('closeSettingsBtn').addEventListener('click', closeSm);
+        document.getElementById('lockSwitchBtn').addEventListener('click', () => { state.lock = !state.lock; persist(); syncControls(); });
+        document.getElementById('voiceSelect').addEventListener('change', (e) => { state.voiceURI = e.target.value; persist(); });
+        document.getElementById('rateRange').addEventListener('input', (e) => { state.rate = parseFloat(e.target.value); syncControls(); persist(); });
+        document.getElementById('pitchRange').addEventListener('input', (e) => { state.pitch = parseFloat(e.target.value); syncControls(); persist(); });
+        document.getElementById('testVoiceBtn').addEventListener('click', () => { const p = state.voiceOn; state.voiceOn = true; speak('Actleo voice system is online and ready.'); state.voiceOn = p; });
+        document.getElementById('saveHtmlBtn').addEventListener('click', () => {
+          const blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html' });
+          const u = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = u; a.download = 'index.html'; a.click(); URL.revokeObjectURL(u);
+          toast('Saved index.html');
+        });
+
+        // Brain tab — Secure Backend Gateway controls
+        document.getElementById('gatewayTokenForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const tok = document.getElementById('gatewayTokenInput').value.trim();
+          state.gatewayToken = tok;
+          try { if (tok) localStorage.setItem('actleo_gw_token', tok); else localStorage.removeItem('actleo_gw_token'); } catch (_) {}
+          toast(tok ? 'Access token saved permanently on this device' : 'Saved token cleared');
+        });
+        document.getElementById('checkHealthBtn').addEventListener('click', async () => {
+          const diag = document.getElementById('apiDiagText');
+          if (diag) { diag.classList.remove('hidden'); diag.className = 'text-[11px] text-cyan-300'; diag.textContent = 'Checking /api/health...'; }
+          const gh = await checkGatewayHealth(true);
+          if (diag) {
+            diag.className = gh.reachable ? 'text-[11px] text-emerald-300' : 'text-[11px] text-rose-300';
+            diag.textContent = gh.reachable
+              ? `Gateway reachable. Secrets present — Gemini: ${gh.geminiConfigured ? 'yes' : 'no'}, OpenAI: ${gh.openaiConfigured ? 'yes' : 'no'}. Auth token required: ${gh.tokenRequired ? 'yes' : 'no'}. (Presence does not confirm key validity — tap Test Live.)`
+              : 'Gateway /api/health not reachable. Deploy with Cloudflare Worker (wrangler deploy).';
+          }
+        });
+        document.getElementById('testKeyBtn').addEventListener('click', async () => {
+          const diag = document.getElementById('apiDiagText');
+          if (diag) { diag.classList.remove('hidden'); diag.className = 'text-[11px] text-cyan-300'; diag.textContent = 'Testing /api/ai live call...'; }
+          const reply = await askGeminiLive('Reply in 5 words: Gateway test OK.');
+          if (reply) {
+            if (diag) { diag.className = 'text-[11px] text-emerald-300'; diag.textContent = `✓ Live Gateway OK: "${reply.slice(0, 90)}"`; }
+            toast('Live AI gateway working');
+          } else {
+            if (diag) { diag.className = 'text-[11px] text-rose-300'; diag.textContent = `✕ Failed: ${state.lastApiError || 'Backend gateway or provider failed'}`; }
+            toast('Gateway test failed — see details');
+          }
+        });
+        document.getElementById('biotechModeBtn').addEventListener('click', () => {
+          state.biotechMode = !state.biotechMode; persist(); renderBrain();
+          toast(state.biotechMode ? 'Biotech Research & Coding Pro ON' : 'Biotech Research Mode OFF');
+        });
+        document.getElementById('runTrainBtn').addEventListener('click', () => runTraining(false));
+        document.getElementById('masterUnlockBtn').addEventListener('click', () => {
+          state.masterUnlocked = !state.masterUnlocked;
+          if (state.masterUnlocked) state.mastery = 100.0;
+          persist(); renderBrain();
+          logExecution('Toggle Dual-AI Mode', 'approved', state.masterUnlocked ? 'dual' : 'single'); toast(state.masterUnlocked ? 'Dual-AI Mode (Gemini + OpenAI) ON' : 'Single-Provider Mode (Gemini)');
+        });
+        document.getElementById('teachForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const t = document.getElementById('teachTrigger').value.trim();
+          const a = document.getElementById('teachAnswer').value.trim();
+          if (!t || !a) return;
+          state.trained.unshift({ id: 'tp-' + Date.now(), trigger: t, answer: a });
+          document.getElementById('teachTrigger').value = '';
+          document.getElementById('teachAnswer').value = '';
+          persist(); renderBrain(); toast(`Trained "${t}"`);
+        });
+        document.getElementById('trainedList').addEventListener('click', (e) => {
+          const b = e.target.closest('.del-tr'); if (!b) return;
+          state.trained = state.trained.filter(x => x.id !== b.dataset.delTr); persist(); renderBrain();
+        });
+        document.getElementById('memoryForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('memoryInput');
+          if (!inp.value.trim()) return;
+          state.memories.unshift({ id: 'm-' + Date.now(), text: inp.value.trim() });
+          inp.value = ''; persist(); renderBrain(); toast('Saved to memory');
+        });
+        document.getElementById('approvalConfirmBtn').addEventListener('click', () => {
+          const m = document.getElementById('approvalModal');
+          if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+          if (pendingApprovalResolve) { const r = pendingApprovalResolve; pendingApprovalResolve = null; r(true); }
+        });
+        document.getElementById('approvalDenyBtn').addEventListener('click', () => {
+          const m = document.getElementById('approvalModal');
+          if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+          if (pendingApprovalResolve) { const r = pendingApprovalResolve; pendingApprovalResolve = null; r(false); }
+        });
+        document.getElementById('memoryList').addEventListener('click', async (e) => {
+          const b = e.target.closest('.del-mem'); if (!b) return;
+          const ok = await requestApproval('Delete this saved memory item permanently?');
+          logExecution('Delete Memory', ok ? 'approved' : 'cancelled', b.dataset.delMem);
+          if (!ok) return;
+          state.memories = state.memories.filter(x => x.id !== b.dataset.delMem); persist(); renderBrain();
+        });
+        document.getElementById('predictModeBtn').addEventListener('click', () => {
+          state.predictMode = !state.predictMode; persist(); renderBrain();
+          toast(state.predictMode ? 'Deep Research & Probability Predictor ON' : 'Outcome Predictor OFF');
+        });
+        document.getElementById('prefForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('prefInput');
+          const v = inp.value.trim();
+          if (!v) return;
+          state.preferences.unshift({ id: 'pf-' + Date.now(), text: v });
+          inp.value = ''; persist(); renderBrain(); toast('Preference saved to AI Brain');
+        });
+        document.getElementById('prefList').addEventListener('click', (e) => {
+          const b = e.target.closest('.del-pref'); if (!b) return;
+          state.preferences = state.preferences.filter(x => x.id !== b.dataset.delPref); persist(); renderBrain();
+        });
+        document.getElementById('predictForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('predictTopicInput');
+          const topic = inp.value.trim();
+          if (!topic) { toast('Enter a topic or experiment to predict'); return; }
+          inp.value = '';
+          scanWeb(topic);
+          switchView('home');
+          const prompt = `Deep Research & Statistical Prediction for: "${topic}". Use peer-reviewed base rates, statistics & probability (Bayesian likelihood, confidence range, Best/Expected/Worst scenarios, key variables), tailor your suggestion to my saved preferences, and tell me the next action.`;
+          handleOrder(prompt, 'Deep Predictor');
+        });
+
+        // Search tab
+        document.getElementById('searchForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const q = document.getElementById('searchInput').value.trim();
+          if (q) scanWeb(q);
+        });
+        document.querySelectorAll('.eng-btn').forEach(b => b.addEventListener('click', () => {
+          const q = document.getElementById('searchInput').value.trim() || state.lastQuery;
+          const map = {
+            pubmed: `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(q)}`,
+            epmc: `https://europepmc.org/search?query=${encodeURIComponent(q)}`,
+            scholar: `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}`,
+            ncbi: `https://www.ncbi.nlm.nih.gov/search/all/?term=${encodeURIComponent(q)}`,
+            cochrane: `https://www.cochranelibrary.com/search?searchBy=6&searchText=${encodeURIComponent(q)}`,
+            sciencedirect: `https://www.sciencedirect.com/search?qs=${encodeURIComponent(q)}`
+          };
+          window.open(map[b.dataset.eng], '_blank', 'noopener,noreferrer');
+        }));
+        document.getElementById('speakPossBtn').addEventListener('click', () => {
+          if (state.poss.length) speak(state.poss.map((p, i) => `Option ${i + 1}: ${p.title}, ${p.pct} percent.`).join(' '));
+        });
+
+        // AI Hub tab
+        document.getElementById('copyPromptBtn').addEventListener('click', () => {
+          const v = document.getElementById('broadcastInput').value.trim();
+          if (v) copyStr(v);
+        });
+        document.getElementById('platformsGrid').addEventListener('click', (e) => {
+          const b = e.target.closest('.open-p'); if (!b) return;
+          const p = state.platforms.find(x => x.id === b.dataset.openP); if (!p) return;
+          const pr = document.getElementById('broadcastInput').value.trim();
+          if (pr) copyStr(pr);
+          const url = (pr && p.qUrl && p.qUrl.includes('{q}')) ? p.qUrl.replace('{q}', encodeURIComponent(pr)) : p.url;
+          window.open(url, '_blank', 'noopener,noreferrer');
+        });
+        const atm = document.getElementById('addToolModal');
+        const closeAtm = () => { atm.classList.add('hidden'); atm.classList.remove('flex'); };
+        document.getElementById('openAddToolBtn').addEventListener('click', () => { atm.classList.remove('hidden'); atm.classList.add('flex'); });
+        document.getElementById('closeAddToolBtn').addEventListener('click', closeAtm);
+        document.getElementById('cancelAddToolBtn').addEventListener('click', closeAtm);
+        document.getElementById('addToolForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          state.platforms.unshift({
+            id: 'c-' + Date.now(),
+            name: document.getElementById('toolName').value.trim(),
+            url: document.getElementById('toolUrl').value.trim(),
+            qUrl: document.getElementById('toolUrl').value.trim(),
+            desc: document.getElementById('toolDesc').value.trim(),
+            on: true
+          });
+          persist(); renderPlatforms(); e.target.reset(); closeAtm(); toast('AI tool added');
+        });
+
+        // Tasks tab
+        document.getElementById('taskForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('taskInput');
+          if (!inp.value.trim()) return;
+          state.tasks.unshift({ id: 't-' + Date.now(), text: inp.value.trim(), done: false });
+          inp.value = ''; persist(); renderTasksAndOrders();
+        });
+        document.getElementById('tasksList').addEventListener('change', (e) => {
+          const cb = e.target.closest('.chk-t'); if (!cb) return;
+          const t = state.tasks.find(x => x.id === cb.dataset.chkT);
+          if (t) { t.done = cb.checked; persist(); renderTasksAndOrders(); }
+        });
+        document.getElementById('tasksList').addEventListener('click', (e) => {
+          const b = e.target.closest('.del-t'); if (!b) return;
+          state.tasks = state.tasks.filter(x => x.id !== b.dataset.delT); persist(); renderTasksAndOrders();
+        });
+        document.getElementById('speakTasksBtn').addEventListener('click', () => {
+          const p = state.tasks.filter(t => !t.done);
+          speak(p.length ? `You have ${p.length} tasks. ${p.map((x, i) => `${i + 1}: ${x.text}`).join('. ')}` : 'All tasks are completed.');
+        });
+        document.getElementById('biotechRunStepBtn').addEventListener('click', () => {
+          const title = document.getElementById('biotechTitleInput').value.trim();
+          const hyp = document.getElementById('biotechHypInput').value.trim();
+          const stepEl = document.getElementById('biotechStepSelect');
+          const stepNum = Number(stepEl.value) || 1;
+          const stepLabel = stepEl.options[stepEl.selectedIndex]?.text || `Step ${stepNum}`;
+          if (!title) { toast('Enter a project title first'); return; }
+          state.biotechProject = { title, hypothesis: hyp, step: stepNum };
+          persist();
+          renderTasksAndOrders();
+          scanWeb(title);
+          switchView('home');
+          const prompt = `Biotech Project "${title}"${hyp ? ' | Hypothesis/Gap: ' + hyp : ''}. Execute ${stepLabel} using peer-reviewed evidence, list key checks/controls, and tell me the exact next digital step.`;
+          handleOrder(prompt, 'Biotech Engine');
+        });
+      }
+
+      let booted = false;
+      function boot() {
+        if (booted) return; booted = true;
+        if (window.lucide) window.lucide.createIcons();
+        syncControls(); renderBrain(); checkGatewayHealth(false); renderVoiceStyleUI(); renderGlowUI(); renderNotes(); renderPlatforms(); renderTasksAndOrders(); initOrbCanvas(); bind();
+        if ('speechSynthesis' in window) { loadVoices(); window.speechSynthesis.onvoiceschanged = loadVoices; }
+        setChatVisible(false);
+        state.poss = computePossibilities(state.lastQuery, '');
+        state.intel = [{ src: 'Europe PMC / PubMed', title: `Peer-reviewed literature for "${state.lastQuery}"`, text: 'Enter any biotech or science topic above to scan peer-reviewed papers from Europe PMC and Crossref.', url: `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(state.lastQuery)}` }];
+        renderSearch();
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+      else boot();
+    })();
+  </script>
+  <!-- Approval Gate Modal (Phase 5 — Explicit Confirmation for Consequential Actions) -->
+  <div id="approvalModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="glass rounded-2xl p-5 w-full max-w-sm space-y-3 border border-amber-400/35">
+      <div class="flex items-center gap-2">
+        <span class="text-amber-300 text-sm font-semibold">Approval Required</span>
+      </div>
+      <p id="approvalModalDesc" class="text-xs text-slate-200 leading-relaxed">Confirm this action before Actleo executes it.</p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="approvalDenyBtn" class="px-3.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium hover:text-white cursor-pointer">Cancel</button>
+        <button type="button" id="approvalConfirmBtn" class="px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-semibold hover:bg-amber-300 cursor-pointer">Approve</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
