@@ -7,6 +7,10 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
 
+# Free Cloudflare Workers AI binding ($0 daily allowance for Photo Generator)
+[ai]
+binding = "AI"
+
 # Configure server-side secrets (NEVER put real keys in this file):
 #   wrangler secret put GEMINI_API_KEY
 #   wrangler secret put ACTLEO_ACCESS_TOKEN   # Optional bearer token to protect /api/*
