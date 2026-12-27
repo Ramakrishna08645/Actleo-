@@ -171,9 +171,17 @@
             <button id="clearImgBtn" type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer">×</button>
           </div>
           <input id="cameraInput" type="file" accept="image/*" class="hidden" />
+          <input id="docUploadInput" type="file" accept=".pdf,.txt,.md,.csv,.json,.js,.py,.html,.css,.sql,.xml,application/pdf,text/plain,text/csv" class="hidden" />
+          <div id="docPreviewBar" class="hidden items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-400/30 text-[11px] text-cyan-200 mb-1.5">
+            <span id="docPreviewName" class="truncate">Attached file</span>
+            <button id="clearDocBtn" type="button" class="text-slate-400 hover:text-white text-xs cursor-pointer">Remove</button>
+          </div>
           <div class="flex items-center gap-1.5 rounded-2xl bg-slate-900/95 border border-sky-400/25 px-2.5 py-1.5 focus-within:border-cyan-400/70 transition">
             <button id="cameraBtn" type="button" class="p-2 rounded-xl text-cyan-300 hover:bg-cyan-500/15 transition cursor-pointer" title="Snap or upload photo for Actleo Vision">
               <i data-lucide="camera" class="w-4 h-4"></i>
+            </button>
+            <button id="docUploadBtn" type="button" class="p-2 rounded-xl text-sky-300 hover:bg-sky-500/15 transition cursor-pointer" title="Attach PDF, CSV, TXT, or code file">
+              <i data-lucide="paperclip" class="w-4 h-4"></i>
             </button>
             <input id="chatInput" type="text" autocomplete="off" placeholder="Ask Actleo anything..." class="flex-1 min-w-0 bg-transparent py-2 text-sm text-white placeholder-slate-400 focus:outline-none" />
             <button id="micInputBtn" type="button" class="p-2 rounded-xl text-cyan-300 hover:bg-cyan-500/15 transition cursor-pointer" title="Voice Input">
@@ -204,8 +212,8 @@
               <span id="geminiHealthPill" class="text-[11px] font-semibold text-slate-400">Checking</span>
             </div>
             <div class="rounded-xl bg-slate-950/80 border border-sky-400/15 px-3 py-2 flex items-center justify-between">
-              <span class="text-slate-300">OpenAI Secret</span>
-              <span id="openaiStatusPill" class="text-[11px] font-semibold text-slate-400">Checking</span>
+              <span class="text-slate-300">Gemini Brain</span>
+              <span id="brainTierPill" class="text-[11px] font-semibold text-cyan-300">Fast Tier</span>
             </div>
           </div>
           <form id="gatewayTokenForm" class="flex flex-col sm:flex-row gap-2">
@@ -226,19 +234,20 @@
           </div>
         </div>
 
-        <!-- Context Rules, Memory Retrieval & Dual-AI Mode Card (No Fake Training) -->
+        <!-- Context Rules, Memory Retrieval & Gemini Brain Mode Card (No Fake Training) -->
         <div class="glass rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div class="flex items-center gap-2">
-                <h2 class="text-sm font-semibold text-white">Custom Rules &amp; Dual-AI Mode</h2>
-                <span id="masterBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 font-semibold">Dual-AI Synthesis</span>
+                <h2 class="text-sm font-semibold text-white">Custom Rules &amp; Brain Mode</h2>
+                <span id="masterBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 font-semibold">Gemini Brain</span>
               </div>
               <p id="trainMetaText" class="text-xs text-slate-400">Stored rules &amp; memories are retrieved by relevance (does not modify AI model weights).</p>
             </div>
             <div class="flex items-center gap-2">
-              <button id="masterUnlockBtn" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 font-semibold text-xs hover:bg-cyan-400/30 cursor-pointer">Dual-AI: ON</button>
+              <button id="masterUnlockBtn" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 font-semibold text-xs hover:bg-cyan-400/30 cursor-pointer">Deep Mode: ON</button>
               <button id="runTrainBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-semibold text-xs hover:bg-emerald-300 cursor-pointer">Audit Memory</button>
+              <button id="exportMemoryBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-sky-400/25 text-sky-200 font-semibold text-xs hover:border-cyan-400 cursor-pointer">Backup JSON</button>
             </div>
           </div>
           <div class="rounded-xl bg-slate-950/75 border border-sky-400/15 px-3 py-2 text-[11px] text-slate-300 flex items-center justify-between gap-2">
@@ -346,6 +355,21 @@
 
       <!-- VIEW 5: ORDERS & TASKS -->
       <section id="view-tasks" class="app-view hidden flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-clean">
+        <!-- Controlled Autonomous Planner (Phase 6) -->
+        <div class="glass rounded-2xl p-4 space-y-3 border border-cyan-400/25">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Controlled Autonomous Planner</h2>
+              <p class="text-[11px] text-slate-400">Decomposes complex goals with dependencies, verification &amp; mandatory approval gates.</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[10px] font-semibold">Gemini Agent</span>
+          </div>
+          <div class="flex gap-2">
+            <input id="autonomyObjectiveInput" type="text" placeholder="Enter a goal (e.g., Plan PCR primer validation &amp; literature review)..." class="flex-1 rounded-xl bg-slate-950/90 border border-sky-400/20 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            <button id="runAutonomyPlanBtn" type="button" class="px-3.5 py-2 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs hover:bg-cyan-300 cursor-pointer">Plan</button>
+          </div>
+          <div id="autonomyPlanOutput" class="hidden rounded-xl bg-slate-950/90 border border-slate-700/70 p-3 text-xs text-slate-200 space-y-2 max-h-64 overflow-y-auto scroll-clean"></div>
+        </div>
         <!-- Biotech Research Project Tracker (15-Step Engine) -->
         <div class="glass rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
@@ -621,9 +645,9 @@
       function loadSaved() {
         try {
           const obj = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-          if (obj && (obj.apiKey || obj.openaiKey)) {
+          if (obj && typeof obj === "object") {
             delete obj.apiKey;
-            delete obj.openaiKey;
+            for (const k of Object.keys(obj)) { if (/key$/i.test(k)) delete obj[k]; }
             localStorage.setItem(STORE_KEY, JSON.stringify(obj));
           }
           return obj;
@@ -722,7 +746,7 @@
         rate: saved?.rate ?? 1.0,
         pitch: saved?.pitch ?? 0.95,
         voiceURI: saved?.voiceURI ?? '',
-        gatewayHealth: { checked: false, reachable: false, geminiConfigured: false, openaiConfigured: false, tokenRequired: false },
+        gatewayHealth: { checked: false, reachable: false, geminiConfigured: false, tokenRequired: false, dailyCap: 500, dailyUsed: 0 },
         gatewayToken: (() => { try { return localStorage.getItem('actleo_gw_token') || ''; } catch (_) { return ''; } })(),
         mastery: 100.0,
         trained: saved?.trained ?? [],
@@ -1480,14 +1504,15 @@
             checked: true,
             reachable: true,
             geminiConfigured: Boolean(d?.providers?.gemini?.configured),
-            openaiConfigured: Boolean(d?.providers?.openai?.configured),
+            dailyCap: Number(d?.limits?.dailyCap) || 500,
+            dailyUsed: Number(d?.limits?.dailyUsed) || 0,
             tokenRequired: Boolean(d?.auth?.tokenRequired)
           };
           renderBrain();
           if (showToast) toast('Gateway health updated');
           return state.gatewayHealth;
         } catch (_) {
-          state.gatewayHealth = { checked: true, reachable: false, geminiConfigured: false, openaiConfigured: false, tokenRequired: false };
+          state.gatewayHealth = { checked: true, reachable: false, geminiConfigured: false, tokenRequired: false, dailyCap: 500, dailyUsed: 0 };
           renderBrain();
           if (showToast) toast('Backend gateway not reachable on this host');
           return state.gatewayHealth;
@@ -1600,7 +1625,8 @@
               history,
               systemPrompt: sys,
               image: (imageObj && imageObj.base64) ? { mime: imageObj.mime || 'image/jpeg', base64: imageObj.base64 } : null,
-              mode: state.masterUnlocked ? 'dual' : 'gemini'
+              attachment: state.pendingAttachment && state.pendingAttachment.base64 ? { mime: state.pendingAttachment.mime, base64: state.pendingAttachment.base64, name: state.pendingAttachment.name } : null,
+              tier: state.masterUnlocked ? 'deep' : 'fast'
             }),
             signal: ctrl.signal
           });
@@ -1612,12 +1638,26 @@
             return null;
           }
           const sections = [];
-          if (Array.isArray(d.warnings) && d.warnings.length) {
-            sections.push(`[Provider Notice]\n${d.warnings.join(' ')}`);
+          const realWarnings = Array.isArray(d.warnings)
+            ? d.warnings.filter(w => !/Single-provider mode.*was not requested/i.test(String(w)))
+            : [];
+          if (realWarnings.length) {
+            sections.push(`[Provider Notice]\n${realWarnings.join(' ')}`);
           }
           sections.push(String(d.reply || '').trim());
           if (Array.isArray(d.disagreements) && d.disagreements.length) {
             sections.push(`[Model Disagreements]\n- ${d.disagreements.join('\n- ')}`);
+          }
+          if (state.pendingAttachment) {
+            state.pendingAttachment = null;
+            const dbar = document.getElementById('docPreviewBar');
+            if (dbar) { dbar.classList.add('hidden'); dbar.classList.remove('flex'); }
+          }
+          if (Array.isArray(d.retrievedSources) && d.retrievedSources.length) {
+            sections.push(`[Verified Peer-Reviewed Sources]\n${d.retrievedSources.slice(0, 4).map((s, i) => `${i + 1}. ${s.title} (${s.year})${s.doi ? ' — DOI: ' + s.doi : (s.pmid ? ' — PMID: ' + s.pmid : '')}`).join('\n')}`);
+          }
+          if (Array.isArray(d.criticalChecks) && d.criticalChecks.length) {
+            sections.push(`[Critical Verification Notes]\n- ${d.criticalChecks.join('\n- ')}`);
           }
           if (Array.isArray(d.uncertainties) && d.uncertainties.length) {
             sections.push(`[Uncertainties / Missing Evidence]\n- ${d.uncertainties.join('\n- ')}`);
@@ -1698,7 +1738,7 @@
         const stageEl = document.getElementById('trainStageText');
         const pctEl = document.getElementById('trainPctText');
         if (stageEl) stageEl.textContent = summary;
-        if (pctEl) pctEl.textContent = state.masterUnlocked ? 'Dual-AI' : 'Single-AI';
+        if (pctEl) pctEl.textContent = state.masterUnlocked ? 'Deep Tier' : 'Fast Tier';
         logExecution('Context & Memory Audit', 'completed', summary);
         renderBrain();
         const honestMsg = `Memory audit complete (${summary}). Note: stored items are retrieved into prompt context by relevance — they do not modify AI model weights.`;
@@ -2231,7 +2271,7 @@
 
       function renderBrain() {
         const gh = state.gatewayHealth || {};
-        const anyConfigured = Boolean(gh.reachable && (gh.geminiConfigured || gh.openaiConfigured));
+        const anyConfigured = Boolean(gh.reachable && gh.geminiConfigured);
         const dot = document.getElementById('headerDot');
         if (dot) dot.className = anyConfigured
           ? 'w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_12px_#34d399]'
@@ -2242,7 +2282,7 @@
         const mBtn = document.getElementById('masterUnlockBtn');
         if (mb) mb.classList.toggle('hidden', !state.masterUnlocked);
         if (mBtn) {
-          mBtn.textContent = state.masterUnlocked ? 'Dual-AI: ON' : 'Dual-AI: OFF';
+          mBtn.textContent = state.masterUnlocked ? 'Deep Mode: ON' : 'Deep Mode: OFF';
           mBtn.className = state.masterUnlocked
             ? 'px-3 py-1.5 rounded-xl bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 font-semibold text-xs hover:bg-cyan-400/30 cursor-pointer'
             : 'px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-semibold text-xs hover:border-cyan-300 cursor-pointer';
@@ -2257,10 +2297,10 @@
           gPill.textContent = !gh.checked ? 'Checking' : (gh.geminiConfigured ? 'Configured' : 'Not Set');
           gPill.className = gh.geminiConfigured ? 'text-[11px] font-semibold text-emerald-300' : 'text-[11px] font-semibold text-slate-400';
         }
-        const oPill = document.getElementById('openaiStatusPill');
+        const oPill = document.getElementById('brainTierPill');
         if (oPill) {
-          oPill.textContent = !gh.checked ? 'Checking' : (gh.openaiConfigured ? 'Configured' : 'Not Set');
-          oPill.className = gh.openaiConfigured ? 'text-[11px] font-semibold text-indigo-300' : 'text-[11px] font-semibold text-slate-400';
+          oPill.textContent = state.masterUnlocked ? 'Deep Tier' : 'Fast Tier';
+          oPill.className = state.masterUnlocked ? 'text-[11px] font-semibold text-cyan-300' : 'text-[11px] font-semibold text-emerald-300';
         }
         const tInp = document.getElementById('gatewayTokenInput');
         if (tInp && state.gatewayToken && document.activeElement !== tInp) tInp.value = state.gatewayToken;
@@ -2272,7 +2312,7 @@
             : 'px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-400 text-xs font-semibold cursor-pointer';
         }
         document.getElementById('trainMetaText').textContent = `${state.trained.length} custom rules • ${state.references.length} saved papers (retrieved by relevance; weights unchanged)`;
-        document.getElementById('trainPctText').textContent = state.masterUnlocked ? 'Dual-AI' : 'Single-AI';
+        document.getElementById('trainPctText').textContent = state.masterUnlocked ? 'Deep Tier' : 'Fast Tier';
         document.getElementById('memCountText').textContent = `${state.memories.length} stored`;
 
         const tl = document.getElementById('trainedList');
@@ -2681,7 +2721,7 @@
           if (diag) {
             diag.className = gh.reachable ? 'text-[11px] text-emerald-300' : 'text-[11px] text-rose-300';
             diag.textContent = gh.reachable
-              ? `Gateway reachable. Secrets present — Gemini: ${gh.geminiConfigured ? 'yes' : 'no'}, OpenAI: ${gh.openaiConfigured ? 'yes' : 'no'}. Auth token required: ${gh.tokenRequired ? 'yes' : 'no'}. (Presence does not confirm key validity — tap Test Live.)`
+              ? `Gateway reachable (Gemini-only). Gemini secret: ${gh.geminiConfigured ? 'yes' : 'no'}. Auth token required: ${gh.tokenRequired ? 'yes' : 'no'}. Daily usage: ${gh.dailyUsed}/${gh.dailyCap}. (Tap Test Live to validate.)`
               : 'Gateway /api/health not reachable. Deploy with Cloudflare Worker (wrangler deploy).';
           }
         });
@@ -2706,7 +2746,7 @@
           state.masterUnlocked = !state.masterUnlocked;
           if (state.masterUnlocked) state.mastery = 100.0;
           persist(); renderBrain();
-          logExecution('Toggle Dual-AI Mode', 'approved', state.masterUnlocked ? 'dual' : 'single'); toast(state.masterUnlocked ? 'Dual-AI Mode (Gemini + OpenAI) ON' : 'Single-Provider Mode (Gemini)');
+          logExecution('Toggle Gemini Brain Tier', 'approved', state.masterUnlocked ? 'deep' : 'fast'); toast(state.masterUnlocked ? 'Gemini Deep Mode ON' : 'Gemini Fast Mode ON');
         });
         document.getElementById('teachForm').addEventListener('submit', (e) => {
           e.preventDefault();
@@ -2825,6 +2865,104 @@
             on: true
           });
           persist(); renderPlatforms(); e.target.reset(); closeAtm(); toast('AI tool added');
+        });
+
+        // Multimodal Document Upload (PDF / TXT / CSV / Code)
+        const docInput = document.getElementById('docUploadInput');
+        document.getElementById('docUploadBtn').addEventListener('click', () => docInput.click());
+        document.getElementById('clearDocBtn').addEventListener('click', () => {
+          state.pendingAttachment = null;
+          const bar = document.getElementById('docPreviewBar');
+          if (bar) { bar.classList.add('hidden'); bar.classList.remove('flex'); }
+        });
+        docInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          if (file.size > 5 * 1024 * 1024) { toast('File too large (max 5 MB)'); docInput.value = ''; return; }
+          const bar = document.getElementById('docPreviewBar');
+          const nameEl = document.getElementById('docPreviewName');
+          const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (isPdf) {
+              const b64 = String(reader.result || '').split(',')[1] || '';
+              state.pendingAttachment = { mime: 'application/pdf', base64: b64, name: file.name };
+            } else {
+              const txt = String(reader.result || '').slice(0, 12000);
+              const inp = document.getElementById('chatInput');
+              if (inp) inp.value = `[Attached ${file.name}]\n${txt}\n\n` + inp.value;
+              state.pendingAttachment = null;
+            }
+            if (nameEl) nameEl.textContent = `Attached: ${file.name}`;
+            if (bar && isPdf) { bar.classList.remove('hidden'); bar.classList.add('flex'); }
+            toast(`Loaded ${file.name}`);
+            document.getElementById('chatInput').focus();
+          };
+          if (isPdf) reader.readAsDataURL(file);
+          else reader.readAsText(file);
+          docInput.value = '';
+        });
+
+        // Backup / Export Memory JSON
+        document.getElementById('exportMemoryBtn').addEventListener('click', () => {
+          const backup = {
+            exportedAt: new Date().toISOString(),
+            memories: state.memories || [],
+            references: state.references || [],
+            tasks: state.tasks || [],
+            notes: state.notes || [],
+            executionLog: state.executionLog || []
+          };
+          const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `actleo-memory-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          logExecution('Export Memory Backup', 'completed', `${backup.memories.length} memories`);
+          toast('Memory backup downloaded');
+        });
+
+        // Controlled Autonomous Planner
+        document.getElementById('runAutonomyPlanBtn').addEventListener('click', async () => {
+          const inp = document.getElementById('autonomyObjectiveInput');
+          const out = document.getElementById('autonomyPlanOutput');
+          const obj = (inp?.value || '').trim();
+          if (!obj) { toast('Enter a goal first'); return; }
+          out.classList.remove('hidden');
+          out.textContent = 'Planning controlled execution steps via Gemini...';
+          try {
+            const headers = { 'Content-Type': 'application/json' };
+            if (state.gatewayToken) headers['Authorization'] = `Bearer ${state.gatewayToken}`;
+            const r = await fetch('/api/autonomy/plan', { method: 'POST', headers, body: JSON.stringify({ objective: obj }) });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.ok) {
+              out.textContent = `Plan failed: ${d.error || 'HTTP ' + r.status}`;
+              logExecution('Autonomous Plan', 'failed', d.error || String(r.status));
+              return;
+            }
+            const plan = d.plan;
+            out.innerHTML = '';
+            const head = document.createElement('div');
+            head.className = 'text-cyan-200 font-semibold';
+            head.textContent = `Objective: ${plan.objective}`;
+            out.appendChild(head);
+            (plan.steps || []).forEach(st => {
+              const row = document.createElement('div');
+              row.className = 'p-2 rounded-lg bg-slate-900/90 border border-slate-700/60 space-y-1';
+              const badge = st.requiresApproval ? ' [APPROVAL REQUIRED]' : '';
+              row.textContent = `${st.id}. ${st.title}${badge} — Tool: ${st.tool} | Verify: ${st.verification}`;
+              out.appendChild(row);
+            });
+            const nxt = document.createElement('div');
+            nxt.className = 'text-emerald-300 font-medium pt-1';
+            nxt.textContent = `Next Action: ${plan.nextAction}`;
+            out.appendChild(nxt);
+            logExecution('Autonomous Plan', 'completed', `${(plan.steps || []).length} steps`);
+          } catch (err) {
+            out.textContent = `Error: ${err?.message || 'Gateway unreachable'}`;
+          }
         });
 
         // Tasks tab

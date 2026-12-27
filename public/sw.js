@@ -1,4 +1,4 @@
-const CACHE = 'actleo-pwa-v17';
+const CACHE = 'actleo-pwa-v20';
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.json', '/icon-192.png', '/icon-512.png'])).catch(() => {})
