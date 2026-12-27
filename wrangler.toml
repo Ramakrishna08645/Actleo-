@@ -9,5 +9,6 @@ run_worker_first = ["/api/*"]
 
 # Configure server-side secrets (NEVER put real keys in this file):
 #   wrangler secret put GEMINI_API_KEY
-#   wrangler secret put OPENAI_API_KEY
-#   wrangler secret put ACTLEO_ACCESS_TOKEN   # Optional bearer token to protect /api/ai
+#   wrangler secret put ACTLEO_ACCESS_TOKEN   # Optional bearer token to protect /api/*
+# Optional environment variable (non-secret):
+#   DAILY_REQUEST_LIMIT = "500"
