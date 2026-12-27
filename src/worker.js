@@ -13,6 +13,7 @@ import { AGENT_REGISTRY } from './agents.js';
 import { runBrainOrchestration, generateAutonomousPlan } from './orchestrator.js';
 import { searchPeerReviewedLiterature } from './research.js';
 import { hasD1, listMemories, saveMemory, updateMemory, deleteMemory, MEMORY_CATEGORIES } from './memory.js';
+import { generateFreeImage } from './media.js';
 
 const MAX_TEXT_BODY_BYTES = 128 * 1024;        // 128 KB for text/code payloads
 const MAX_MULTIMODAL_BODY_BYTES = 6 * 1024 * 1024; // 6 MB for image/PDF payloads
@@ -215,7 +216,8 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
         multiAgentOrchestration: gemCfg,
         peerReviewedResearch: true,
         multimodalPdfAndVision: gemCfg,
-        autonomousPlanning: gemCfg
+        autonomousPlanning: gemCfg,
+        workersAiImage: Boolean(env?.AI && typeof env.AI.run === 'function')
       },
       limits: {
         perMinute: RATE_LIMIT_MAX_REQ,
@@ -229,7 +231,16 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     }, 200);
   }
 
-  // 2. POST /api/research (4-Database Peer-Reviewed Retrieval)
+  // 1b. POST /api/media/generate-image ($0 Free Cloudflare Workers AI Photo Generator)
+  if (url.pathname === '/api/media/generate-image') {
+    const parsed = await guardRequest(request, env, { allowedMethods: ['POST'], maxBytes: MAX_TEXT_BODY_BYTES });
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const res = await generateFreeImage(env, parsed.payload || {});
+    await recordAudit(env, 'media_image_gen', res.ok ? 'ok' : 'failed', res.model || res.error || '');
+    return jsonResponse(res, res.status || (res.ok ? 200 : 502));
+  }
+
+    // 2. POST /api/research (4-Database Peer-Reviewed Retrieval)
   if (url.pathname === '/api/research') {
     const parsed = await guardRequest(request, env, { allowedMethods: ['POST'], maxBytes: MAX_TEXT_BODY_BYTES });
     if (parsed.errorResponse) return parsed.errorResponse;
