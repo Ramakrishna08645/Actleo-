@@ -600,7 +600,7 @@ export async function searchPeerReviewedLiterature(query, fetchFn = fetch) {
         error: null
       };
       try {
-        const oaUrl = `https://api.openalex.org/works?search=${encodeURIComponent(queryPlan.phraseQuery)}&per-page=5`;
+        const oaUrl = `https://api.openalex.org/works?search=${encodeURIComponent(queryPlan.phraseQuery)}&per-page=5&mailto=ace-research@actleo.app`;
         const oa = await fetchWithTimeout(oaUrl, RESEARCH_TIMEOUT_MS, fetchFn);
         entry.httpStatus = oa.status;
         if (!oa.ok) {

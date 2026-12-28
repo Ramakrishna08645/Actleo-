@@ -108,17 +108,19 @@ function classifyHttpError(status, message) {
   return 'provider_error';
 }
 
+const DEPRECATED_GEMINI_RE = /^gemini-(1\.|2\.0|2\.5-flash$|2\.5-pro$|3\.5-flash$|3\.7-flash$)/i;
+
 async function resolveModelCandidates(apiKey, tier = 'fast', fetchFn = fetch) {
-  // Ordered to include high-availability stable Gemini families immediately after primary
+  // Prioritize active Free-Tier-compatible Gemini 3.5+ / 3.8 models (gemini-2.5-flash is deprecated for new users)
   const defaults = tier === 'deep'
-    ? ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite']
-    : ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+    ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview']
+    : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
 
   try {
     const lr = await fetchWithTimeout(
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
       { method: 'GET' },
-      6000,
+      5000,
       fetchFn
     );
     if (!lr.ok) return defaults;
@@ -126,28 +128,28 @@ async function resolveModelCandidates(apiKey, tier = 'fast', fetchFn = fetch) {
     const found = (ld.models || [])
       .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
       .map(m => String(m.name || '').replace(/^models\//, ''))
-      .filter(n => /^gemini-/i.test(n) && !/embedding|imagen|veo|tts|audio|robotics|computer-use/i.test(n));
+      .filter(n => /^gemini-/i.test(n) && !DEPRECATED_GEMINI_RE.test(n) && !/embedding|imagen|veo|tts|audio|robotics|computer-use|live|transcribe|decision/i.test(n));
 
     if (!found.length) return defaults;
 
     const prioritized = tier === 'deep'
       ? [
-          ...found.filter(n => /^gemini-2\.5-flash$/i.test(n)),
-          ...found.filter(n => /3\.5-flash(?!-lite)/i.test(n)),
-          ...found.filter(n => /2\.5-pro/i.test(n)),
-          ...found.filter(n => /2\.5-flash-lite/i.test(n)),
-          ...found.filter(n => /flash(?!-lite)/i.test(n)),
-          ...found.filter(n => /flash-lite/i.test(n))
+          ...found.filter(n => /^gemini-3\.5-flash-lite$/i.test(n)),
+          ...found.filter(n => /^gemini-3\.8-flash$/i.test(n)),
+          ...found.filter(n => /^gemini-3\.6-flash$/i.test(n)),
+          ...found.filter(n => /^gemini-3\.1-flash-lite$/i.test(n)),
+          ...found.filter(n => /flash-lite/i.test(n)),
+          ...found.filter(n => /flash(?!-lite)/i.test(n))
         ]
       : [
-          ...found.filter(n => /^gemini-2\.5-flash-lite$/i.test(n)),
-          ...found.filter(n => /^gemini-2\.5-flash$/i.test(n)),
-          ...found.filter(n => /3\.5-flash-lite/i.test(n)),
+          ...found.filter(n => /^gemini-3\.5-flash-lite$/i.test(n)),
+          ...found.filter(n => /^gemini-3\.1-flash-lite$/i.test(n)),
+          ...found.filter(n => /^gemini-3\.8-flash$/i.test(n)),
           ...found.filter(n => /flash-lite/i.test(n)),
           ...found.filter(n => /flash(?!-lite)/i.test(n))
         ];
 
-    return [...new Set([...prioritized.slice(0, 6), ...defaults])];
+    return [...new Set([...prioritized, ...defaults])].slice(0, 5);
   } catch (_) {
     return defaults;
   }
@@ -223,7 +225,7 @@ export async function callGemini(env, {
         const err = sanitizeErrorText(data?.error?.message || `HTTP ${r.status}`, env);
         const cat = classifyHttpError(r.status, err);
         attemptedModels.push({ model, status: r.status, category: cat, error: err });
-        if (!firstError || (r.status !== 404 && /not found/i.test(firstError))) {
+        if (!firstError || (r.status !== 404 && /\(404\)|not found|no longer available/i.test(firstError))) {
           firstError = `${model} (${r.status}): ${err}`;
           primaryCategory = cat;
         }

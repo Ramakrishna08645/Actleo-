@@ -15,6 +15,8 @@ import { runBrainOrchestration, continueBrainResponse, generateAutonomousPlan } 
 import { searchPeerReviewedLiterature } from './research.js';
 import { hasD1, listMemories, saveMemory, updateMemory, deleteMemory, MEMORY_CATEGORIES } from './memory.js';
 import { generateFreeImage } from './media.js';
+import { timingSafeEqualStr, getEmergencyStopState, setEmergencyStopState, classifyPermission, validatePublicUrl } from './security/policy.js';
+import { getProviderStatus } from './providers/router.js';
 
 const MAX_TEXT_BODY_BYTES = 128 * 1024;            // 128 KB for text/code/continuation payloads
 const MAX_MULTIMODAL_BODY_BYTES = 6 * 1024 * 1024; // 6 MB for image/PDF payloads
@@ -142,6 +144,15 @@ async function guardRequest(request, env, { allowedMethods = ['POST'], requireJs
   if (!checkAuth(request, env)) {
     await recordAudit(env, 'auth_rejected', 'blocked', new URL(request.url).pathname);
     return { errorResponse: jsonResponse({ ok: false, error: 'Unauthorized: valid server access token required.' }, 401) };
+  }
+  const stopState = await getEmergencyStopState(env);
+  if (stopState.active && !new URL(request.url).pathname.startsWith('/api/security/')) {
+    return {
+      errorResponse: jsonResponse(
+        { ok: false, error: `Global Emergency Stop active: ${stopState.reason || 'paused by owner'}`, code: 'EMERGENCY_STOP_ACTIVE', emergencyStop: stopState },
+        503
+      )
+    };
   }
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'local';
   const rl = checkRateLimit(clientIp);
@@ -329,24 +340,11 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     const parsed = await guardRequest(request, env, { allowedMethods: ['POST'], maxBytes: 16 * 1024 });
     if (parsed.errorResponse) return parsed.errorResponse;
     const rawUrl = String(parsed.payload?.url || '').trim();
-    let target;
-    try {
-      target = new URL(rawUrl);
-    } catch (_) {
-      return jsonResponse({ ok: false, error: 'Please provide a valid http(s) URL.' }, 400);
+    const urlCheck = validatePublicUrl(rawUrl);
+    if (!urlCheck.ok) {
+      return jsonResponse({ ok: false, error: urlCheck.reason }, 400);
     }
-    if (!['http:', 'https:'].includes(target.protocol)) {
-      return jsonResponse({ ok: false, error: 'Only http and https URLs are supported.' }, 400);
-    }
-    const host = target.hostname.toLowerCase();
-    if (
-      host === 'localhost' || host === '::1' || host.endsWith('.local') ||
-      /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host) ||
-      host.includes('metadata.google')
-    ) {
-      return jsonResponse({ ok: false, error: 'Private or local network URLs are blocked.' }, 400);
-    }
+    const target = new URL(urlCheck.url);
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 10000);
@@ -438,16 +436,46 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
   }
 
   // 6.7 Security Center Status
+  if (url.pathname === '/api/security/emergency-stop') {
+    if (request.method === 'GET') {
+      if (!checkAuth(request, env)) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
+      const emergencyStop = await getEmergencyStopState(env);
+      return jsonResponse({ ok: true, emergencyStop }, 200);
+    }
+    const parsed = await guardRequest(request, env, { allowedMethods: ['POST'], maxBytes: 4 * 1024, countBudget: false });
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const active = Boolean(parsed.payload?.active);
+    const reason = String(parsed.payload?.reason || '').trim();
+    const emergencyStop = await setEmergencyStopState(env, active, reason);
+    await recordAudit(env, active ? 'emergency_stop_on' : 'emergency_stop_off', 'ok', emergencyStop.reason);
+    return jsonResponse({ ok: true, emergencyStop }, 200);
+  }
+
+  if (url.pathname === '/api/security/classify') {
+    const parsed = await guardRequest(request, env, { allowedMethods: ['POST'], maxBytes: 8 * 1024, countBudget: false });
+    if (parsed.errorResponse) return parsed.errorResponse;
+    const decision = classifyPermission(parsed.payload?.action, parsed.payload?.detail);
+    return jsonResponse({ ok: true, ...decision }, 200);
+  }
+
+  if (url.pathname === '/api/providers/status') {
+    if (request.method !== 'GET') return jsonResponse({ ok: false, error: 'Method not allowed' }, 405);
+    if (!checkAuth(request, env)) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
+    return jsonResponse({ ok: true, version: '8.6', ...getProviderStatus(env) }, 200);
+  }
+
   if (url.pathname === '/api/security/status') {
     if (request.method !== 'GET') return jsonResponse({ ok: false, error: 'Method not allowed' }, 405);
-    const expectedTok = env && (env.ACTLEO_ACCESS_TOKEN || env.ACTLEO_GATEWAY_TOKEN);
+    const expectedTok = String((env && (env.ACTLEO_ACCESS_TOKEN || env.ACTLEO_GATEWAY_TOKEN)) || '').trim();
     if (expectedTok) {
-      const got = request.headers.get('x-actleo-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-      if (got !== expectedTok) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
+      const got = (request.headers.get('x-actleo-token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')).trim();
+      if (!timingSafeEqualStr(got, expectedTok)) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
     }
+    const emergencyStop = await getEmergencyStopState(env);
     return jsonResponse({
       ok: true,
-      version: '8.0',
+      version: '8.6',
+      emergencyStop,
       aiProviders: {
         geminiConfigured: Boolean(env && env.GEMINI_API_KEY),
         nvidiaBackupConfigured: Boolean(env && env.NVIDIA_API_KEY),
