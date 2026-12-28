@@ -23,33 +23,17 @@ jobs:
 
       - name: Fix Android shortcut string resources
         run: |
-          mkdir -p android/app/src/main/res/values
-          cat > android/app/src/main/res/values/strings.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">Ace</string>
-              <string name="shortcut_voice_short">Talk to Ace</string>
-              <string name="shortcut_voice_long">Launch Ace Voice Assistant</string>
-          </resources>
-          EOF
-          cat > android/app/src/main/res/xml/shortcuts.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-              <shortcut
-                  android:shortcutId="talk_to_ace"
-                  android:enabled="true"
-                  android:icon="@mipmap/ic_launcher"
-                  android:shortcutShortLabel="@string/shortcut_voice_short"
-                  android:shortcutLongLabel="@string/shortcut_voice_long">
-                  <intent
-                      android:action="android.intent.action.VIEW"
-                      android:targetPackage="com.krish.ace"
-                      android:targetClass="com.krish.ace.MainActivity">
-                      <extra android:name="ace_launch_voice" android:value="true" />
-                  </intent>
-              </shortcut>
-          </shortcuts>
-          EOF
+          python3 -c '
+          import pathlib
+          v = pathlib.Path("android/app/src/main/res/values")
+          v.mkdir(parents=True, exist_ok=True)
+          (v / "strings.xml").write_text("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n<string name=\"app_name\">Ace</string>\n<string name=\"shortcut_voice_short\">Talk to Ace</string>\n<string name=\"shortcut_voice_long\">Launch Ace Voice Assistant</string>\n</resources>\n")
+          x = pathlib.Path("android/app/src/main/res/xml/shortcuts.xml")
+          t = x.read_text()
+          t = t.replace("\"Talk to Ace\"", "\"@string/shortcut_voice_short\"")
+          t = t.replace("\"Launch Ace Voice Assistant\"", "\"@string/shortcut_voice_long\"")
+          x.write_text(t)
+          '
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -62,12 +46,9 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Accept Android SDK licenses
-        run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-
       - name: Build Ace v8 Android APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Ace-v8-Android.apk
