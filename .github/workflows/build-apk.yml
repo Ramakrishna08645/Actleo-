@@ -21,7 +21,7 @@ jobs:
           echo "Using $ZIP_FILE"
           unzip -o "$ZIP_FILE" "android/*"
 
-      - name: Fix Android shortcut string resources
+      - name: Fix Android resources and Java quotes
         run: |
           python3 -c '
           import pathlib
@@ -33,6 +33,11 @@ jobs:
           t = t.replace("\"Talk to Ace\"", "\"@string/shortcut_voice_short\"")
           t = t.replace("\"Launch Ace Voice Assistant\"", "\"@string/shortcut_voice_long\"")
           x.write_text(t)
+          j = pathlib.Path("android/app/src/main/java/com/krish/ace/MainActivity.java")
+          jt = j.read_text()
+          jt = jt.replace("onclick=\"location.href=\x27", "onclick=\\\"location.href=\x27")
+          jt = jt.replace("+ \"\x27\" style=", "+ \"\x27\\\" style=")
+          j.write_text(jt)
           '
 
       - name: Set up JDK 17
