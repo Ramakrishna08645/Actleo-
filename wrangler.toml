@@ -5,15 +5,15 @@ compatibility_date = "2026-01-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/", "/index.html", "/chat", "/markets", "/learn", "/voice", "/ff", "/manifest.json", "/sw.js", "/api/*"]
+run_worker_first = ["/", "/index.html", "/chat", "/markets", "/learn", "/voice", "/ff", "/jobs", "/manifest.json", "/sw.js", "/api/*"]
 
 # Free Cloudflare Workers AI binding ($0 daily allowance for Photo Generator)
 [ai]
 binding = "AI"
 
-# Configure server-side secrets in Cloudflare Runtime Variables:
+# Add secrets in Cloudflare Worker Settings -> Variables & Secrets (Runtime):
 #   GEMINI_API_KEY, ACTLEO_ACCESS_TOKEN, FISH_API_KEY, NTFY_TOPIC
 
-# Automated daily 8:00 AM IST (02:30 UTC) market brief, FF update check & Monday biotech watch
+# Daily 8:00 AM IST (02:30 UTC): market brief, Free Fire check & Monday biotech watch
 [triggers]
 crons = ["30 2 * * *"]
