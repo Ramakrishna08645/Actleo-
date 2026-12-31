@@ -21,7 +21,7 @@ jobs:
           echo "Using $ZIP_FILE"
           unzip -o "$ZIP_FILE" "android/*"
 
-      - name: Fix Android resources, Java quotes, and enable Voice + Mic
+      - name: Fix Android resources, Java quotes, and enable Dual Offline Voice + Mic
         run: |
           python3 - << 'EOF'
           import pathlib, re
@@ -69,7 +69,7 @@ jobs:
                   mt = mt.replace("<application", "\n".join(add_lines) + "\n\n    <application", 1)
                   m_path.write_text(mt)
 
-          # 3. Patch MainActivity.java for quotes + WebView audio/mic + native voice bridge
+          # 3. Patch MainActivity.java for quotes + WebView audio/mic + dual offline voice bridge
           j = pathlib.Path("android/app/src/main/java/com/krish/ace/MainActivity.java")
           if j.exists():
               jt = j.read_text()
@@ -157,6 +157,17 @@ jobs:
                   @android.webkit.JavascriptInterface
                   public void speak(String text) {
                       if (aceTts != null && text != null && !text.isEmpty()) {
+                          aceTts.setPitch(1.0f);
+                          aceTts.setSpeechRate(1.0f);
+                          aceTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ace_tts");
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public void speakEx(String text, float pitch, float rate) {
+                      if (aceTts != null && text != null && !text.isEmpty()) {
+                          aceTts.setPitch(pitch > 0f ? pitch : 1.0f);
+                          aceTts.setSpeechRate(rate > 0f ? rate : 1.0f);
                           aceTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ace_tts");
                       }
                   }
@@ -189,7 +200,7 @@ jobs:
                       jt = jt[:last_brace] + bridge + "\n}\n"
 
               j.write_text(jt)
-          print("Voice + Mic patch applied OK")
+          print("Dual Offline Voice + Mic patch applied OK")
           EOF
 
       - name: Set up JDK 17
