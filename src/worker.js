@@ -648,12 +648,14 @@ export function isDuplicateContent(existingItems, newContent) {
 }
 
 export function getD1(env) {
+  if (env?.ACE_DB && typeof env.ACE_DB.prepare === 'function') return env.ACE_DB;
   if (env?.ACTLEO_DB && typeof env.ACTLEO_DB.prepare === 'function') return env.ACTLEO_DB;
   if (env?.DB && typeof env.DB.prepare === 'function') return env.DB;
   return null;
 }
 
 function getD1BindingName(env) {
+  if (env?.ACE_DB && typeof env.ACE_DB.prepare === 'function') return 'ACE_DB';
   if (env?.ACTLEO_DB && typeof env.ACTLEO_DB.prepare === 'function') return 'ACTLEO_DB';
   if (env?.DB && typeof env.DB.prepare === 'function') return 'DB';
   return null;
