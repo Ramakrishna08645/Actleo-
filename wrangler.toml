@@ -1,19 +1,19 @@
-name = "ace"
+name = "actleo"
 main = "src/worker.js"
 compatibility_date = "2026-01-01"
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/", "/index.html", "/chat", "/markets", "/learn", "/voice", "/ff", "/jobs", "/org", "/manifest.json", "/sw.js", "/api/*"]
+run_worker_first = ["/", "/index.html", "/chat", "/markets", "/learn", "/voice", "/ff", "/jobs", "/org", "/intel", "/manifest.json", "/sw.js", "/api/*"]
 
-# Free Cloudflare Workers AI binding ($0 daily allowance for Photo Generator)
 [ai]
 binding = "AI"
 
-# Add secrets in Cloudflare Worker Settings -> Variables & Secrets (Runtime):
-#   GEMINI_API_KEY, ACTLEO_ACCESS_TOKEN, FISH_API_KEY, NTFY_TOPIC
+[[d1_databases]]
+binding = "ACE_DB"
+database_name = "ace-memory"
+database_id = "YOUR_FULL_df429622_DATABASE_ID"
 
-# Daily 8:00 AM IST (02:30 UTC): market brief, Free Fire check & Monday biotech watch
 [triggers]
 crons = ["30 2 * * *"]
