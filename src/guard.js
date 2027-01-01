@@ -1,7 +1,7 @@
-// ACE Phase 1 — Security, Server-Side Identity, Persistent Emergency Stop & SSRF Guard
+// ACE — Security, Server-Side Identity, Persistent Emergency Stop & SSRF Guard
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQ = 25;
+const RATE_LIMIT_MAX_REQ = 30;
 const DEFAULT_DAILY_LIMIT = 500;
 
 const ipWindows = new Map();
@@ -287,7 +287,7 @@ export async function safeFetchUrl(rawUrl, fetchFn = fetch, { maxRedirects = 4, 
       res = await fetchFn(parsed.toString(), {
         method: 'GET',
         redirect: 'manual',
-        headers: { 'User-Agent': 'AceWebReader/Phase1' },
+        headers: { 'User-Agent': 'AceWebReader/1.0' },
         signal: ctrl.signal
       });
     } catch (err) {
@@ -305,9 +305,4 @@ export async function safeFetchUrl(rawUrl, fetchFn = fetch, { maxRedirects = 4, 
     return { ok: true, response: res, finalUrl: parsed.toString() };
   }
   return { ok: false, status: 400, error: 'Too many redirects.' };
-}
-
-export function resetGuardStateForTests() {
-  ipWindows.clear();
-  dailyCounter = { day: '', count: 0 };
 }
