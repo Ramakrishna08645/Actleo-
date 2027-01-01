@@ -1,17 +1,20 @@
-// ACE Phase 2 — Modular Cloudflare Worker Entrypoint
-// Replaces the 1 MB monolith by importing modular src/* files and serving frontend via env.ASSETS.
-// Unified D1 binding: ACE_DB via getD1(env) | Auth & Persistent Emergency Stop via src/security/guard.js
+// ACE Phase 2+3 — Modular Cloudflare Worker Entrypoint (Flat src/ layout)
+// Imports ./guard.js and ./router.js directly from src/ so mobile GitHub uploads work with zero subfolder errors.
 
 import {
   getD1, jsonResponse, guardRequest, recordAudit,
   getEmergencyStopState, setEmergencyStopState, safeFetchUrl
-} from './security/guard.js';
-import { probeProviders, routeAiCall } from './providers/router.js';
+} from './guard.js';
+import { probeProviders, routeAiCall } from './router.js';
 import { callGemini, sanitizeErrorText } from './gemini.js';
 import { AGENT_REGISTRY } from './agents.js';
 import { runBrainOrchestration, continueBrainResponse, generateAutonomousPlan } from './orchestrator.js';
 import { searchPeerReviewedLiterature } from './research.js';
-import { listMemories, saveMemory, updateMemory, deleteMemory, MEMORY_CATEGORIES } from './memory.js';
+import {
+  listMemories, saveMemory, updateMemory, deleteMemory,
+  getMemoryHistory, listMemoryConflicts, resolveMemoryConflict,
+  MEMORY_CATEGORIES
+} from './memory.js';
 import { generateFreeImage } from './media.js';
 
 const MAX_TEXT_BODY_BYTES = 128 * 1024;
@@ -54,7 +57,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse({
       ok: true,
       service: 'ace-gateway',
-      version: 'phase2-modular',
+      version: 'phase3-modular',
       providers,
       emergencyStop: stop,
       agentCount: Object.keys(AGENT_REGISTRY).length,
@@ -104,7 +107,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     const stop = await getEmergencyStopState(env);
     return jsonResponse({
       ok: true,
-      version: 'phase2-modular',
+      version: 'phase3-modular',
       userId: g.identity.userId,
       authMethod: g.identity.method,
       emergencyStop: stop,
@@ -118,7 +121,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     }, 200);
   }
 
-  // 4. POST /api/ai (Central Orchestrator + Continuation + Provider Usage Ledger)
+  // 4. POST /api/ai
   if (url.pathname === '/api/ai') {
     const g = await guardRequest(request, env, {
       allowedMethods: ['POST'],
@@ -191,7 +194,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(orch.ok ? orch : { ...orch, error: sanitizeErrorText(orch.error, env) }, orch.ok ? 200 : 502);
   }
 
-  // 5. POST /api/research (4-DB Peer-Reviewed Retrieval)
+  // 5. POST /api/research
   if (url.pathname === '/api/research') {
     const g = await guardRequest(request, env, { allowedMethods: ['POST'], requireAuth: true, countBudget: true });
     if (g.errorResponse) return g.errorResponse;
@@ -202,7 +205,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(result, result.ok ? 200 : 502);
   }
 
-  // 6. GET/POST/PATCH/DELETE /api/memory (Tenant-Isolated via server-side identity.userId)
+  // 6. /api/memory (CRUD + history + conflict resolution)
   if (url.pathname === '/api/memory') {
     const g = await guardRequest(request, env, {
       allowedMethods: ['GET', 'POST', 'PATCH', 'DELETE'],
@@ -220,7 +223,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     }
     if (request.method === 'POST') {
       const res = await saveMemory(env, { ...(g.payload || {}), userId }, fetchFn);
-      await recordAudit(env, { userId, eventType: 'memory_save', status: res.ok ? 'ok' : 'failed', detail: res.id || res.category || '' });
+      await recordAudit(env, { userId, eventType: 'memory_save', status: res.ok ? 'ok' : 'failed', detail: res.id || res.conflictId || '' });
       return jsonResponse(res, res.status || (res.ok ? 200 : 400));
     }
     if (request.method === 'PATCH') {
@@ -236,7 +239,31 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     }
   }
 
-  // 7. POST /api/media/generate-image ($0 Cloudflare Workers AI)
+  if (url.pathname === '/api/memory/history') {
+    const g = await guardRequest(request, env, { allowedMethods: ['GET'], requireAuth: true });
+    if (g.errorResponse) return g.errorResponse;
+    const id = url.searchParams.get('id') || '';
+    const res = await getMemoryHistory(env, { id, userId: g.identity.userId });
+    return jsonResponse(res, res.status || 200);
+  }
+
+  if (url.pathname === '/api/memory/conflicts') {
+    const g = await guardRequest(request, env, {
+      allowedMethods: ['GET', 'POST'],
+      requireAuth: true,
+      requireJson: request.method === 'POST'
+    });
+    if (g.errorResponse) return g.errorResponse;
+    if (request.method === 'GET') {
+      const res = await listMemoryConflicts(env, { userId: g.identity.userId });
+      return jsonResponse(res, res.status || 200);
+    }
+    const res = await resolveMemoryConflict(env, { ...(g.payload || {}), userId: g.identity.userId }, fetchFn);
+    await recordAudit(env, { userId: g.identity.userId, eventType: 'memory_conflict_resolve', status: res.ok ? 'ok' : 'failed', detail: res.conflictId || '' });
+    return jsonResponse(res, res.status || (res.ok ? 200 : 400));
+  }
+
+  // 7. POST /api/media/generate-image
   if (url.pathname === '/api/media/generate-image') {
     const g = await guardRequest(request, env, { allowedMethods: ['POST'], requireAuth: true, countBudget: true, blockOnEmergencyStop: true });
     if (g.errorResponse) return g.errorResponse;
@@ -260,7 +287,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(res, res.status || (res.ok ? 200 : 502));
   }
 
-  // 9. GET /api/audit & GET /api/usage (Tenant-scoped telemetry)
+  // 9. GET /api/audit & GET /api/usage
   if (url.pathname === '/api/audit') {
     const g = await guardRequest(request, env, { allowedMethods: ['GET'], requireAuth: true });
     if (g.errorResponse) return g.errorResponse;
@@ -283,7 +310,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse({ ok: true, storageMode: 'd1', usage: res?.results || [] }, 200);
   }
 
-  // 10. POST /api/fetch-url (SSRF-safe with redirect hop validation)
+  // 10. POST /api/fetch-url (SSRF-safe)
   if (url.pathname === '/api/fetch-url') {
     const g = await guardRequest(request, env, { allowedMethods: ['POST'], requireAuth: true, maxBytes: 16 * 1024 });
     if (g.errorResponse) return g.errorResponse;
@@ -304,7 +331,7 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse({ ok: true, url: fetched.finalUrl, title, text }, 200);
   }
 
-  // 11. GET/POST/PATCH/DELETE /api/tasks (Unified ACE_DB, tenant-scoped)
+  // 11. /api/tasks
   if (url.pathname === '/api/tasks') {
     const VALID_STATES = ['QUEUED', 'PLANNING', 'RUNNING', 'AWAITING_APPROVAL', 'VERIFYING', 'COMPLETED', 'PAUSED', 'FAILED', 'CANCELLED'];
     const g = await guardRequest(request, env, {
@@ -365,7 +392,6 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       return handleApiRequest(request, env);
     }
-    // Serve static PWA frontend from public/ via Cloudflare [assets] binding
     if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
       return env.ASSETS.fetch(request);
     }

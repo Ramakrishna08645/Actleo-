@@ -1,12 +1,9 @@
 // ACE Phase 2 — Unified AI Provider Router (Gemini Primary | NVIDIA NIM Optional Fallback)
-// - Live availability probes (never claims online based only on API key presence)
-// - Persistent token & latency telemetry in D1 (provider_usage)
-// - Automatic 503/429/timeout failover to NVIDIA NIM when configured
-// - Zero OpenAI dependencies
+// Flat src/ imports for easy GitHub mobile uploads.
 
-import { callGemini } from '../gemini.js';
-import { callNvidia } from '../nvidia.js';
-import { getD1 } from '../security/guard.js';
+import { callGemini } from './gemini.js';
+import { callNvidia } from './nvidia.js';
+import { getD1 } from './guard.js';
 
 const PROBE_TIMEOUT_MS = 5000;
 
