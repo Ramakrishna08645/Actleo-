@@ -1,4 +1,4 @@
-name = "actleo"
+name = "ace"
 main = "src/worker.js"
 compatibility_date = "2026-01-01"
 
@@ -7,13 +7,16 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/", "/index.html", "/chat", "/markets", "/learn", "/voice", "/ff", "/jobs", "/org", "/intel", "/manifest.json", "/sw.js", "/api/*"]
 
+# Free Cloudflare Workers AI binding ($0 daily allowance)
 [ai]
 binding = "AI"
 
+# Persistent Memory & Intelligence D1 Database
 [[d1_databases]]
 binding = "ACE_DB"
 database_name = "ace-memory"
-database_id = "YOUR_FULL_df429622_DATABASE_ID"
+database_id = "df429622-PASTE-REST-OF-YOUR-ID-HERE"
 
+# Daily 8:00 AM IST (02:30 UTC) briefing, self-thinking & world intel snapshot
 [triggers]
 crons = ["30 2 * * *"]
