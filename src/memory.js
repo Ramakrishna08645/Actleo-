@@ -1,5 +1,4 @@
 // ACE Phase 3 — 8-Type Persistent Memory Engine (Cloudflare D1: ACE_DB)
-// Flat src/ imports for easy GitHub mobile uploads.
 
 import { embedText } from './gemini.js';
 import { getD1 } from './guard.js';

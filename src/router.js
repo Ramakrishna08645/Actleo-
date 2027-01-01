@@ -1,5 +1,4 @@
 // ACE Phase 2 — Unified AI Provider Router (Gemini Primary | NVIDIA NIM Optional Fallback)
-// Flat src/ imports for easy GitHub mobile uploads.
 
 import { callGemini } from './gemini.js';
 import { callNvidia } from './nvidia.js';

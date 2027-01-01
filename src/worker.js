@@ -1,5 +1,4 @@
 // ACE Phase 2+3 — Modular Cloudflare Worker Entrypoint (Flat src/ layout)
-// Imports ./guard.js and ./router.js directly from src/ so mobile GitHub uploads work with zero subfolder errors.
 
 import {
   getD1, jsonResponse, guardRequest, recordAudit,
@@ -45,7 +44,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
   const url = new URL(request.url);
   const db = getD1(env);
 
-  // 1. GET /api/health (?live=1 runs real provider availability probes)
   if (url.pathname === '/api/health') {
     if (request.method !== 'GET') {
       return jsonResponse({ ok: false, error: 'Method not allowed. Use GET.' }, 405, { Allow: 'GET' });
@@ -75,7 +73,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     }, 200);
   }
 
-  // 2. GET/POST /api/security/emergency-stop (Persistent in D1 system_flags)
   if (url.pathname === '/api/security/emergency-stop') {
     const g = await guardRequest(request, env, {
       allowedMethods: ['GET', 'POST'],
@@ -100,7 +97,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(res, res.ok ? 200 : 500);
   }
 
-  // 3. GET /api/security/status
   if (url.pathname === '/api/security/status') {
     const g = await guardRequest(request, env, { allowedMethods: ['GET'], requireAuth: true });
     if (g.errorResponse) return g.errorResponse;
@@ -121,7 +117,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     }, 200);
   }
 
-  // 4. POST /api/ai
   if (url.pathname === '/api/ai') {
     const g = await guardRequest(request, env, {
       allowedMethods: ['POST'],
@@ -194,7 +189,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(orch.ok ? orch : { ...orch, error: sanitizeErrorText(orch.error, env) }, orch.ok ? 200 : 502);
   }
 
-  // 5. POST /api/research
   if (url.pathname === '/api/research') {
     const g = await guardRequest(request, env, { allowedMethods: ['POST'], requireAuth: true, countBudget: true });
     if (g.errorResponse) return g.errorResponse;
@@ -205,7 +199,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(result, result.ok ? 200 : 502);
   }
 
-  // 6. /api/memory (CRUD + history + conflict resolution)
   if (url.pathname === '/api/memory') {
     const g = await guardRequest(request, env, {
       allowedMethods: ['GET', 'POST', 'PATCH', 'DELETE'],
@@ -263,7 +256,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(res, res.status || (res.ok ? 200 : 400));
   }
 
-  // 7. POST /api/media/generate-image
   if (url.pathname === '/api/media/generate-image') {
     const g = await guardRequest(request, env, { allowedMethods: ['POST'], requireAuth: true, countBudget: true, blockOnEmergencyStop: true });
     if (g.errorResponse) return g.errorResponse;
@@ -272,7 +264,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(res, res.status || (res.ok ? 200 : 502));
   }
 
-  // 8. POST /api/autonomy/plan
   if (url.pathname === '/api/autonomy/plan') {
     const g = await guardRequest(request, env, { allowedMethods: ['POST'], requireAuth: true, countBudget: true, blockOnEmergencyStop: true });
     if (g.errorResponse) return g.errorResponse;
@@ -287,7 +278,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse(res, res.status || (res.ok ? 200 : 502));
   }
 
-  // 9. GET /api/audit & GET /api/usage
   if (url.pathname === '/api/audit') {
     const g = await guardRequest(request, env, { allowedMethods: ['GET'], requireAuth: true });
     if (g.errorResponse) return g.errorResponse;
@@ -310,7 +300,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse({ ok: true, storageMode: 'd1', usage: res?.results || [] }, 200);
   }
 
-  // 10. POST /api/fetch-url (SSRF-safe)
   if (url.pathname === '/api/fetch-url') {
     const g = await guardRequest(request, env, { allowedMethods: ['POST'], requireAuth: true, maxBytes: 16 * 1024 });
     if (g.errorResponse) return g.errorResponse;
@@ -331,7 +320,6 @@ export async function handleApiRequest(request, env, fetchFn = fetch) {
     return jsonResponse({ ok: true, url: fetched.finalUrl, title, text }, 200);
   }
 
-  // 11. /api/tasks
   if (url.pathname === '/api/tasks') {
     const VALID_STATES = ['QUEUED', 'PLANNING', 'RUNNING', 'AWAITING_APPROVAL', 'VERIFYING', 'COMPLETED', 'PAUSED', 'FAILED', 'CANCELLED'];
     const g = await guardRequest(request, env, {
