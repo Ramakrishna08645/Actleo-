@@ -14,8 +14,8 @@ binding = "AI"
 # Persistent Memory & Intelligence D1 Database
 [[d1_databases]]
 binding = "ACE_DB"
-database_name = "ace-memory"
-database_id = "df429622-PASTE-REST-OF-YOUR-ID-HERE"
+database_name = "ace"
+database_id = "df429622-7bac-4a36-a00c-0ef8eefee9ed"
 
 # Daily 8:00 AM IST (02:30 UTC) briefing, self-thinking & world intel snapshot
 [triggers]
