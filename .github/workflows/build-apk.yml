@@ -5,7 +5,8 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'ace_v8_all_in_one_android_apk*.zip'
+      - 'android/**'
+      - '*android_apk*.zip'
       - '.github/workflows/build-apk.yml'
 
 jobs:
@@ -17,191 +18,58 @@ jobs:
 
       - name: Unpack Android project from zip
         run: |
-          ZIP_FILE=$(ls -t ace_v8_all_in_one_android_apk*.zip | head -n 1)
-          echo "Using $ZIP_FILE"
-          unzip -o "$ZIP_FILE" "android/*"
+          ZIP_FILE=$(find . -maxdepth 3 -name "*android_apk*.zip" | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Found zip: $ZIP_FILE"
+            rm -rf android
+            unzip -qo "$ZIP_FILE" -d .
+          elif [ ! -d "android" ]; then
+            echo "ERROR: No android/ folder or *android_apk*.zip found!"
+            exit 1
+          fi
 
-      - name: Fix Android resources, Java quotes, and enable Dual Offline Voice + Mic
+      - name: Patch URL, WebView cache, clean User-Agent & permissions
         run: |
-          python3 - << 'EOF'
-          import pathlib, re
+          python3 - << 'PY'
+          from pathlib import Path
+          import re
 
-          # 1. Existing resource fixes
-          v = pathlib.Path("android/app/src/main/res/values")
-          v.mkdir(parents=True, exist_ok=True)
-          (v / "strings.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              '<resources>\n'
-              '<string name="app_name">Ace</string>\n'
-              '<string name="shortcut_voice_short">Talk to Ace</string>\n'
-              '<string name="shortcut_voice_long">Launch Ace Voice Assistant</string>\n'
-              '</resources>\n'
-          )
+          # 1. Patch MainActivity.java
+          main_files = list(Path("android").rglob("MainActivity.java"))
+          if not main_files:
+              raise SystemExit("ERROR: MainActivity.java not found!")
+          for p in main_files:
+              s = p.read_text(encoding="utf-8")
+              s = s.replace("actleo.drxunknownperson.workers.dev", "ace.drxunknownperson.workers.dev")
+              s = s.replace("WebSettings.LOAD_DEFAULT", "WebSettings.LOAD_NO_CACHE")
+              s = s.replace(
+                  'settings.setUserAgentString(settings.getUserAgentString() + " AceAndroidAPK/8.0");',
+                  '// Standard Chrome-compatible WebView User-Agent'
+              )
+              if "webView.clearCache(true);" not in s:
+                  s = s.replace("webView.loadUrl(ACE_URL);", "webView.clearCache(true);\n            webView.loadUrl(ACE_URL);")
+              p.write_text(s, encoding="utf-8")
+              print("Patched:", p)
 
-          x = pathlib.Path("android/app/src/main/res/xml/shortcuts.xml")
-          if x.exists():
-              t = x.read_text()
-              t = t.replace('"Talk to Ace"', '"@string/shortcut_voice_short"')
-              t = t.replace('"Launch Ace Voice Assistant"', '"@string/shortcut_voice_long"')
-              x.write_text(t)
-
-          # 2. Patch AndroidManifest.xml with mic, audio & speech service queries
-          m_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-          if m_path.exists():
-              mt = m_path.read_text()
-              add_lines = []
-              for p in [
-                  "android.permission.INTERNET",
-                  "android.permission.RECORD_AUDIO",
-                  "android.permission.MODIFY_AUDIO_SETTINGS",
-              ]:
-                  if p not in mt:
-                      add_lines.append(f'    <uses-permission android:name="{p}" />')
-              if "android.speech.RecognitionService" not in mt:
-                  add_lines.append(
-                      '    <queries>\n'
-                      '        <intent>\n'
-                      '            <action android:name="android.speech.RecognitionService" />\n'
-                      '        </intent>\n'
-                      '    </queries>'
-                  )
-              if add_lines:
-                  mt = mt.replace("<application", "\n".join(add_lines) + "\n\n    <application", 1)
-                  m_path.write_text(mt)
-
-          # 3. Patch MainActivity.java for quotes + WebView audio/mic + dual offline voice bridge
-          j = pathlib.Path("android/app/src/main/java/com/krish/ace/MainActivity.java")
-          if j.exists():
-              jt = j.read_text()
-              jt = jt.replace('onclick="location.href=\'', 'onclick=\\"location.href=\'')
-              jt = jt.replace('+ "\'" style=', '+ "\'\\" style=')
-
-              m_wv = re.search(r'(\w+)\s*\.getSettings\(\)', jt)
-              wv = m_wv.group(1) if m_wv else "webView"
-
-              if "setMediaPlaybackRequiresUserGesture" not in jt:
-                  jt = re.sub(
-                      r'(' + re.escape(wv) + r'\.getSettings\(\)\.setJavaScriptEnabled\(true\);)',
-                      r'\1\n        ' + wv + r'.getSettings().setDomStorageEnabled(true);\n        '
-                      + wv + r'.getSettings().setMediaPlaybackRequiresUserGesture(false);',
-                      jt, count=1
-                  )
-
-              if "onPermissionRequest" not in jt and f"{wv}.setWebChromeClient(" in jt:
-                  chrome = (
-                      f'{wv}.setWebChromeClient(new android.webkit.WebChromeClient() {{\n'
-                      f'            @Override\n'
-                      f'            public void onPermissionRequest(final android.webkit.PermissionRequest request) {{\n'
-                      f'                runOnUiThread(() -> {{\n'
-                      f'                    if (android.os.Build.VERSION.SDK_INT >= 21) {{\n'
-                      f'                        request.grant(request.getResources());\n'
-                      f'                    }}\n'
-                      f'                }});\n'
-                      f'            }}\n'
-                      f'        }});'
-                  )
-                  jt = re.sub(re.escape(wv) + r'\.setWebChromeClient\([^;]*\);', chrome, jt, count=1)
-
-              if "AceVoiceBridge" not in jt:
-                  init_call = (
-                      f'\n        if (android.os.Build.VERSION.SDK_INT >= 23 &&\n'
-                      f'            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {{\n'
-                      f'            requestPermissions(new String[]{{android.Manifest.permission.RECORD_AUDIO}}, 101);\n'
-                      f'        }}\n'
-                      f'        aceInitVoice({wv});\n'
-                      f'        {wv}.addJavascriptInterface(new AceVoiceBridge({wv}), "AceAndroid");\n'
-                  )
-                  jt = re.sub(r'(' + re.escape(wv) + r'\.loadUrl\()', init_call + r'        \1', jt, count=1)
-
-                  bridge = '''
-              private android.speech.tts.TextToSpeech aceTts;
-              private android.speech.SpeechRecognizer aceSr;
-
-              private void aceInitVoice(final android.webkit.WebView targetWv) {
-                  try {
-                      aceTts = new android.speech.tts.TextToSpeech(this, status -> {
-                          if (status == android.speech.tts.TextToSpeech.SUCCESS) {
-                              aceTts.setLanguage(new java.util.Locale("en", "IN"));
-                          }
-                      });
-                  } catch (Exception ignored) {}
-                  try {
-                      aceSr = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
-                      aceSr.setRecognitionListener(new android.speech.RecognitionListener() {
-                          @Override public void onResults(android.os.Bundle results) {
-                              java.util.ArrayList<String> list = results != null
-                                  ? results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION) : null;
-                              if (list != null && !list.isEmpty()) {
-                                  String safe = org.json.JSONObject.quote(list.get(0));
-                                  targetWv.evaluateJavascript("window.onNativeSpeechResult && window.onNativeSpeechResult(" + safe + ")", null);
-                              }
-                          }
-                          @Override public void onError(int error) {
-                              targetWv.evaluateJavascript("window.onNativeSpeechError && window.onNativeSpeechError(" + error + ")", null);
-                          }
-                          @Override public void onReadyForSpeech(android.os.Bundle p) {}
-                          @Override public void onBeginningOfSpeech() {}
-                          @Override public void onRmsChanged(float r) {}
-                          @Override public void onBufferReceived(byte[] b) {}
-                          @Override public void onEndOfSpeech() {}
-                          @Override public void onPartialResults(android.os.Bundle p) {}
-                          @Override public void onEvent(int e, android.os.Bundle p) {}
-                      });
-                  } catch (Exception ignored) {}
-              }
-
-              public class AceVoiceBridge {
-                  private final android.webkit.WebView targetWv;
-                  public AceVoiceBridge(android.webkit.WebView targetWv) { this.targetWv = targetWv; }
-
-                  @android.webkit.JavascriptInterface
-                  public void speak(String text) {
-                      if (aceTts != null && text != null && !text.isEmpty()) {
-                          aceTts.setPitch(1.0f);
-                          aceTts.setSpeechRate(1.0f);
-                          aceTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ace_tts");
-                      }
-                  }
-
-                  @android.webkit.JavascriptInterface
-                  public void speakEx(String text, float pitch, float rate) {
-                      if (aceTts != null && text != null && !text.isEmpty()) {
-                          aceTts.setPitch(pitch > 0f ? pitch : 1.0f);
-                          aceTts.setSpeechRate(rate > 0f ? rate : 1.0f);
-                          aceTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ace_tts");
-                      }
-                  }
-
-                  @android.webkit.JavascriptInterface
-                  public void stopSpeaking() {
-                      if (aceTts != null) aceTts.stop();
-                  }
-
-                  @android.webkit.JavascriptInterface
-                  public void startListening(final String lang) {
-                      runOnUiThread(() -> {
-                          if (aceSr == null) aceInitVoice(targetWv);
-                          if (aceSr == null) return;
-                          android.content.Intent intent = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                          intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                          intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, (lang != null && !lang.isEmpty()) ? lang : "en-IN");
-                          aceSr.startListening(intent);
-                      });
-                  }
-
-                  @android.webkit.JavascriptInterface
-                  public void stopListening() {
-                      runOnUiThread(() -> { if (aceSr != null) aceSr.stopListening(); });
-                  }
-              }
-          '''
-                  last_brace = jt.rfind("}")
-                  if last_brace != -1:
-                      jt = jt[:last_brace] + bridge + "\n}\n"
-
-              j.write_text(jt)
-          print("Dual Offline Voice + Mic patch applied OK")
-          EOF
+          # 2. Ensure AndroidManifest.xml has required permissions
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if manifest.exists():
+              m = manifest.read_text(encoding="utf-8")
+              needed = [
+                  'android.permission.INTERNET',
+                  'android.permission.RECORD_AUDIO',
+                  'android.permission.MODIFY_AUDIO_SETTINGS',
+              ]
+              for perm in needed:
+                  if perm not in m:
+                      m = m.replace(
+                          "<application",
+                          f'    <uses-permission android:name="{perm}" />\n    <application',
+                          1
+                      )
+              manifest.write_text(m, encoding="utf-8")
+              print("Verified permissions in:", manifest)
+          PY
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
